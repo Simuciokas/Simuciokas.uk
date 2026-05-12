@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using SimuciokasUK.Models;
@@ -7,8 +8,21 @@ namespace SimuciokasUK.Helpers
 {
     public static class SuggestionEndpoints
     {
+        private const string TurnstileTokenField = "cf-turnstile-response";
+        private const string NoteField = "Note";
+        private const string UploadsRoutePrefix = "/uploads/";
+        private const string UploadsPhysicalDir = "uploads";
+        private const int MaxNoteLength = 5000;
+
+        // Headroom above MaxTotalSizeBytes for the multipart envelope, the Note
+        // field, the Turnstile token, and form-encoding overhead.
+        private const long FormOverheadBytes = 2 * 1024 * 1024;
+
         public static IEndpointRouteBuilder MapSuggestionEndpoints(this IEndpointRouteBuilder app)
         {
+            var uploadOpts = app.ServiceProvider.GetRequiredService<IOptions<UploadOptions>>().Value;
+            var maxRequestBytes = uploadOpts.MaxTotalSizeBytes + FormOverheadBytes;
+
             app.MapPost("/api/v2/suggestion/{type}", async (
                 string type,
                 SuggestionRepository repo,
@@ -43,12 +57,19 @@ namespace SimuciokasUK.Helpers
 
                 var form = await http.Request.ReadFormAsync();
 
-                var token = form["cf-turnstile-response"].ToString();
+                var token = form[TurnstileTokenField].ToString();
                 if (!await turnstile.VerifyAsync(token, ip, http.RequestAborted))
                 {
                     logger.LogInformation("Turnstile challenge failed for {ClientIp}", ip);
                     return Results.BadRequest(new { message = "Challenge failed. Please try again." });
                 }
+
+                var note = form[NoteField].ToString();
+                if (note.Length > MaxNoteLength)
+                    return Results.BadRequest(new
+                    {
+                        message = $"Note exceeds {MaxNoteLength} characters."
+                    });
 
                 var opts = uploadOptions.Value;
 
@@ -87,15 +108,16 @@ namespace SimuciokasUK.Helpers
                 var suggestion = new Suggestion
                 {
                     Type = normalizedType,
-                    Note = form["Note"].ToString(),
+                    Note = note,
                     Created = DateTime.UtcNow,
                     IPAddress = ip,
                     AttachmentPaths = new List<string>(),
                 };
 
+                var writtenFilePaths = new List<string>();
                 if (files.Count > 0)
                 {
-                    var uploadsPath = Path.Combine(env.ContentRootPath, "uploads");
+                    var uploadsPath = Path.Combine(env.ContentRootPath, UploadsPhysicalDir);
                     Directory.CreateDirectory(uploadsPath);
 
                     foreach (var file in files)
@@ -107,17 +129,41 @@ namespace SimuciokasUK.Helpers
                         await using var stream = new FileStream(filePath, FileMode.Create);
                         await file.CopyToAsync(stream);
 
-                        suggestion.AttachmentPaths.Add($"/uploads/{uniqueFileName}");
+                        writtenFilePaths.Add(filePath);
+                        suggestion.AttachmentPaths.Add($"{UploadsRoutePrefix}{uniqueFileName}");
                     }
                 }
 
-                repo.Insert(suggestion);
+                try
+                {
+                    repo.Insert(suggestion);
+                }
+                catch (Exception ex)
+                {
+                    // DB insert failed after we already wrote files to disk. Clean
+                    // up so the uploads dir doesn't accumulate orphaned blobs.
+                    foreach (var path in writtenFilePaths)
+                    {
+                        try { File.Delete(path); }
+                        catch (Exception cleanupEx)
+                        {
+                            logger.LogWarning(cleanupEx,
+                                "Failed to clean up orphaned upload {Path} after insert failure", path);
+                        }
+                    }
+                    logger.LogError(ex,
+                        "Suggestion insert failed for {SuggestionType} from {ClientIp}; cleaned up {OrphanCount} file(s)",
+                        normalizedType, ip, writtenFilePaths.Count);
+                    throw;
+                }
+
                 logger.LogInformation(
                     "Suggestion accepted for {SuggestionType} from {ClientIp} with {AttachmentCount} attachment(s)",
                     normalizedType, ip, suggestion.AttachmentPaths.Count);
                 return Results.Ok(new { message = "Suggestion submitted successfully." });
             })
-            .DisableAntiforgery();
+            .DisableAntiforgery()
+            .WithMetadata(new RequestSizeLimitAttribute(maxRequestBytes));
 
             return app;
         }

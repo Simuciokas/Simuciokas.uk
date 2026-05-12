@@ -27,16 +27,10 @@ builder.Services.AddScoped<SuggestionRepository>();
 builder.Services.Configure<UploadOptions>(builder.Configuration.GetSection("Upload"));
 builder.Services.Configure<TurnstileOptions>(builder.Configuration.GetSection("Turnstile"));
 
-// Only wire the Turnstile HttpClient when it's actually enabled in config;
-// otherwise the no-op verifier path doesn't need a backing client at all.
-if (builder.Configuration.GetValue("Turnstile:Enabled", false))
-{
-    builder.Services.AddHttpClient<ITurnstileVerifier, TurnstileVerifier>();
-}
-else
-{
-    builder.Services.AddSingleton<ITurnstileVerifier, NoOpTurnstileVerifier>();
-}
+// One verifier; it short-circuits to `true` when Turnstile.Enabled=false. This
+// avoids the startup branch needing a process restart when the flag is toggled
+// at runtime via IOptionsMonitor.
+builder.Services.AddHttpClient<ITurnstileVerifier, TurnstileVerifier>();
 
 builder.Services.AddScoped<IDbConnection>(sp =>
     new SqliteConnection(builder.Configuration.GetConnectionString("DefaultConnection")

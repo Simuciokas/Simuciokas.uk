@@ -17,6 +17,7 @@ public sealed class FeedbackEndpointsTests : IClassFixture<TestApplicationFactor
     {
         var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Add("CF-Connecting-IP", ip);
+        client.DefaultRequestHeaders.Add("X-Requested-With", "XMLHttpRequest");
         return client;
     }
 
@@ -55,6 +56,42 @@ public sealed class FeedbackEndpointsTests : IClassFixture<TestApplicationFactor
         Assert.Equal(HttpStatusCode.OK, second.StatusCode);
         var message = (await second.Content.ReadFromJsonAsync<MessageResponse>())!.message;
         Assert.Contains("already submitted", message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(11)]
+    [InlineData(-1)]
+    public async Task SubmitFeedback_RejectsRatingOutOfRange(int rating)
+    {
+        var client = ClientForIp($"203.0.113.{100 + rating + 1}");
+
+        var post = await client.PostAsJsonAsync("/api/feedback", new { Rating = rating, Notes = "x" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, post.StatusCode);
+    }
+
+    [Fact]
+    public async Task SubmitFeedback_RejectsOverlongNotes()
+    {
+        var client = ClientForIp("203.0.113.50");
+        var bigNotes = new string('a', 5001);
+
+        var post = await client.PostAsJsonAsync("/api/feedback", new { Rating = 5, Notes = bigNotes });
+
+        Assert.Equal(HttpStatusCode.BadRequest, post.StatusCode);
+    }
+
+    [Fact]
+    public async Task SubmitFeedback_RejectsRequestWithoutXRequestedWith()
+    {
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Add("CF-Connecting-IP", "203.0.113.60");
+        // Deliberately omit X-Requested-With.
+
+        var post = await client.PostAsJsonAsync("/api/feedback", new { Rating = 5, Notes = "x" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, post.StatusCode);
     }
 
     private sealed record NeededResponse(bool feedbackNeeded);

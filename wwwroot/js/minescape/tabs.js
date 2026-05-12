@@ -2,6 +2,23 @@ import { onDomReady } from './_dom.js';
 
 var radios = document.getElementById("Navigation").querySelectorAll("input")
 var currentPage = "Puzzle"
+
+// One-shot init callbacks keyed by page id. Solvers with non-trivial startup
+// cost (network fetches, large library loads) register here so the cost is
+// only paid when the tab is actually visited. Registration happens at module
+// load; the callback fires when changePage() lands on the page (or immediately
+// if registration happens while that page is already visible).
+const firstShowCallbacks = new Map();
+
+export function onFirstShow(pageId, cb) {
+    if (currentPage === pageId) {
+        cb();
+        return;
+    }
+    const existing = firstShowCallbacks.get(pageId);
+    firstShowCallbacks.set(pageId, existing ? () => { existing(); cb(); } : cb);
+}
+
 resetPage();
 
 function resetPage() {
@@ -25,6 +42,12 @@ function changePage(page) {
     currentPage = page
 
     history.replaceState(null, null, `#${currentPage}`);
+
+    const cb = firstShowCallbacks.get(page);
+    if (cb) {
+        firstShowCallbacks.delete(page);
+        cb();
+    }
 }
 
 onDomReady(() => {

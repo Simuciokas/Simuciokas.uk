@@ -1,5 +1,6 @@
 ﻿import { fuzzyMatch, exactMatch, normalize } from './_search.js';
 import { onDomReady } from './_dom.js';
+import { onFirstShow } from './tabs.js';
 
 // Chart.js + financial/zoom plugins are >100 KB and only used inside this
 // module. Defer the cost until the GE tab actually renders a chart. The
@@ -46,7 +47,10 @@ for (let i = 10; i <= 300; i += 10) {
 
 let showingInitial = true;
 
-Startup();
+// Three startup network calls to api.gameslabs.net only make sense if the user
+// actually opens the GE tab. tabs.js fires this on first activation (or
+// immediately if the user lands on #GE).
+onFirstShow('GE', Startup);
 
 async function ViewInitialOffers() {
     try {

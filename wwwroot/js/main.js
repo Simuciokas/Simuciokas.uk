@@ -319,7 +319,10 @@ async function showFeedbackPopup() {
     async function sendFeedback(rating, notes) {
         await fetch('/api/feedback', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
             body: JSON.stringify({ rating, notes })
         });
     }

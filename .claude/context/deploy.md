@@ -56,6 +56,23 @@ This means a fresh deploy against the real prod DB is safe — versioning catche
 - **CF-Connecting-IP**: All client-IP resolution server-side uses this header. See `server.md`.
 - **Tunnel**: dev.simuciokas.uk routes through cloudflared → localhost:5001 on the VM.
 
+## Secrets
+
+`appsettings.json` is checked in. The `Turnstile:SecretKey` placeholder is an empty string today — do NOT paste the real key there. When the time comes to enable Turnstile:
+
+- **Dev (local)**: `dotnet user-secrets set "Turnstile:SecretKey" "<key>"` in the project dir. User Secrets live outside the repo (`%APPDATA%\Microsoft\UserSecrets\...` on Windows).
+- **VM (dev + prod)**: add an `Environment=` line to the relevant systemd unit (`kestrel-dev.service`, `kestrel.service`):
+  ```
+  Environment=Turnstile__SiteKey=...
+  Environment=Turnstile__SecretKey=...
+  Environment=Turnstile__Enabled=true
+  ```
+  Double-underscores map to the colon-delimited config keys. Reload with `systemctl daemon-reload && systemctl restart kestrel-dev`.
+
+`Turnstile:SiteKey` is safe to put in `appsettings.json` directly (it's public by design — embedded in the page widget). Only `SecretKey` and the `Enabled` flag belong outside the repo.
+
+The same env-var pattern works for any future secret (e.g., a real `ConnectionStrings__DefaultConnection`).
+
 ## What's still manual
 
 - No GitHub Actions deploy workflow yet. Tracked.

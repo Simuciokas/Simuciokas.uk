@@ -8,13 +8,6 @@ namespace SimuciokasUK.Helpers
         Task<bool> VerifyAsync(string? token, string? clientIp, CancellationToken cancellationToken = default);
     }
 
-    /// <summary>Used when Turnstile is disabled in config — always passes.</summary>
-    public sealed class NoOpTurnstileVerifier : ITurnstileVerifier
-    {
-        public Task<bool> VerifyAsync(string? token, string? clientIp, CancellationToken cancellationToken = default)
-            => Task.FromResult(true);
-    }
-
     public sealed class TurnstileVerifier : ITurnstileVerifier
     {
         private readonly HttpClient _http;
