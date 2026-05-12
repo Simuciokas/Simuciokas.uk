@@ -362,6 +362,7 @@ MigrationBackup/
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 /app.db
+/app.db-*
 /uploads/
 
 # Local Claude Code settings (machine-specific permissions / hooks). The rest of

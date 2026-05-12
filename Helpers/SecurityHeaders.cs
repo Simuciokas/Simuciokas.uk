@@ -13,18 +13,21 @@ namespace SimuciokasUK.Helpers
         //    file at /dist/puzzle-solver.worker.js, but Bootstrap/other libs
         //    may use blob: workers internally.
         //  * frame-src 'self' — MapNoOverlay iframes inside the solvers.
+        public const string CspReportPath = "/api/csp-report";
+
         private const string ContentSecurityPolicy =
             "default-src 'self'; " +
             "script-src 'self'; " +
             "style-src 'self' 'unsafe-inline'; " +
-            "img-src 'self' data: blob:; " +
+            "img-src 'self' data: blob: https://map.minescape.net; " +
             "font-src 'self'; " +
             "connect-src 'self' https://api.gameslabs.net; " +
             "frame-src 'self'; " +
             "worker-src 'self' blob:; " +
             "object-src 'none'; " +
             "base-uri 'self'; " +
-            "form-action 'self'";
+            "form-action 'self'; " +
+            "report-uri " + CspReportPath;
 
         public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app)
         {

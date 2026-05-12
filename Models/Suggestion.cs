@@ -9,6 +9,5 @@ namespace SimuciokasUK.Models
         public DateTime Created { get; set; }
 
         public List<string>? AttachmentPaths { get; set; }
-        public List<IFormFile>? Attachments { get; set; }
     }
 }

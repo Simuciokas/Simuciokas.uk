@@ -25,9 +25,12 @@ namespace SimuciokasUK.Helpers
             var path = ctx.File.PhysicalPath ?? string.Empty;
 
             // Files whose URL carries a content hash (?v=...) from asp-append-version,
-            // or whose paths are versioned (lib/bootstrap-5.3.5-dist), can be cached forever.
+            // or whose paths are versioned (any wwwroot/lib/...-<ver>-dist), can be
+            // cached forever. The Bootstrap match is glob-shaped so a future
+            // version bump (e.g. bootstrap-5.4.0-dist) doesn't silently demote to
+            // the 1-hour bucket.
             var hasQueryVersion = ctx.Context.Request.Query.ContainsKey("v");
-            var isVersionedLib = path.Contains("bootstrap-5.3.5-dist");
+            var isVersionedLib = path.Contains("bootstrap-") && path.Contains("-dist");
             var isBundle = path.Contains($"{Path.DirectorySeparatorChar}dist{Path.DirectorySeparatorChar}");
 
             if (hasQueryVersion || isVersionedLib || isBundle)

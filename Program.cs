@@ -97,6 +97,7 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.MapHealthChecks("/healthz");
+app.MapCspReportEndpoint();
 app.MapSuggestionEndpoints();
 app.MapFeedbackEndpoints();
 app.MapRazorPages();
