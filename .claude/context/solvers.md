@@ -8,32 +8,71 @@ Each solver is an independent feature module imported by `_entry.js`. The only s
 
 | Module | What it does |
 |---|---|
-| [`anagram.js`](../../wwwroot/js/minescape/anagram.js) | Typeahead over `anagrams.json` keys. Fuzzy match against an anagram phrase (e.g. "Lilal" → matches "lalli"). On select, looks up the decoded NPC id, location, tip; renders an iframe MapNoOverlay pin and a clickable link. Uses the shared `_typeahead.js` widget. |
-| [`beacon.js`](../../wwwroot/js/minescape/beacon.js) | Typeahead over `beacons.json` keys. Same widget as anagram — selecting an entry renders the location iframe + tip. |
-| [`chest.js`](../../wwwroot/js/minescape/chest.js) | Typeahead over `chests.json`. Same widget, same output shape. |
+| [`anagram.js`](../../wwwroot/js/minescape/anagram.js) | 7-line call to `createTypeaheadSolver({ sourceKey: 'anagrams', solutionPrefix: 'anagram', renderName: true })`. Fuzzy typeahead over `anagrams.json`; on select, renders the decoded NPC name (capitalized), tip, location URL, and a MapNoOverlay iframe pin. The `renderName: true` flag is anagram-only. |
+| [`beacon.js`](../../wwwroot/js/minescape/beacon.js) | Same factory call, `sourceKey: 'beacons'`, no name rendering. |
+| [`chest.js`](../../wwwroot/js/minescape/chest.js) | Same factory call, `sourceKey: 'chests'`, no name rendering. |
 | [`cypher.js`](../../wwwroot/js/minescape/cypher.js) | Caesar-cipher decoder. As user types, runs all 26 shifts against the unique anagram ids; if exactly one matches, renders the solution (name, location, iframe). Multi-match shows "type more characters". Pre-computes the unique-anagrams array once at module load. |
 | [`map.js`](../../wwwroot/js/minescape/map.js) | Difficulty-tier radio (Beginner / Easy / Medium / Hard / Master). Renders one card per matching `maps.json` entry; clicking a card swaps in the corresponding MapNoOverlay iframe. |
 | [`hotcold.js`](../../wwwroot/js/minescape/hotcold.js) | Iterative narrowing. User pastes a `/Map/#/x/y/z/...` URL and a "feet to target" number; clicking Solve filters `hotcold.json` to entries within step-distance of the given distance (tiered thresholds per difficulty). Each subsequent solve narrows the suggestions set. Renders cards; selecting one drops a MapNoOverlay iframe. |
-| [`puzzle.js`](../../wwwroot/js/minescape/puzzle.js) | Puzzle-box (15-tile sliding-puzzle) solver. Accepts an image via file input, drag-drop, or clipboard paste. Decodes the screenshot into a 4×4 grid via canvas pixel inspection, then dispatches to a web worker that runs an IDA* search with pattern-database heuristics (see `puzzle-algorithm.js` and `puzzle-solver.worker.js`). The worker uses `fflate` to load pre-computed pattern DBs. Solution moves are drawn step-by-step on a result canvas. |
+| [`puzzle.js`](../../wwwroot/js/minescape/puzzle.js) | Puzzle-box (15-tile sliding-puzzle) solver. Accepts an image via file input, drag-drop, or clipboard paste. Decodes the screenshot into a 4×4 grid via canvas pixel inspection, then dispatches to a web worker that runs an IDA* search with pattern-database heuristics (see `puzzle-algorithm.js` and `puzzle-solver.worker.js`). The worker uses `fflate` to load pre-computed pattern DBs. Solution moves are drawn step-by-step on a result canvas. **Each solved tile is pre-rendered to a small offscreen `<canvas>` in `solutionTileCanvases[]` after `Solve()`; `DrawSolution` paints those onto the step grid so the user sees the actual picture fragments rather than grey numbered squares.** The "click this tile" highlight is a translucent red wash + thick border so the underlying image stays readable. |
 | [`light.js`](../../wwwroot/js/minescape/light.js) | Light-box (light/dark grid) solver. Sequential 9-step upload flow: Initial view, then one screenshot per labelled button A–H. After each upload, OCRs the 5×5 light grid by sampling pixel positions. Computes XOR matrices, then searches a precomputed list of button-combination strings for one that XORs the final state into the all-on matrix. May short-circuit via `TrySolveMidWay` once enough state is captured (often after 6–7 inputs). |
-| [`ge.js`](../../wwwroot/js/minescape/ge.js) | Grand Exchange browser. Hits `https://api.gameslabs.net/1.0.0/exchange/` (item list), `/exchange/orders/MS.*/sell`, `/exchange/orders/MS.*/buy` at startup, using `Promise.allSettled` — any failed endpoint surfaces a banner inside the GE tab and the rest still works. Renders the merged buy+sell list, sortable by clicking the column header. Search box does fuzzy or exact match (toggle) over symbol+name. Selecting an item fetches the per-item buy/sell history and renders **candlestick + volume charts** via `chart.js` + `chartjs-chart-financial` — these libraries are **dynamic-imported on first chart render** so the main bundle stays ~47 KB instead of 350+. The theme observer recolors charts when the user flips between light/dark via a `MutationObserver`. |
-| [`tabs.js`](../../wwwroot/js/minescape/tabs.js) | Visibility state machine for the radio nav. Hides all `.main` divs except the current one, syncs `window.location.hash` on tab change, and on initial load applies the hash if present. |
+| [`ge.js`](../../wwwroot/js/minescape/ge.js) | Grand Exchange browser — three views in one `#detailsTable`. See "GE views" below for the toggle semantics. Hits `https://api.gameslabs.net/1.0.0/exchange/` (item list), `/exchange/orders/MS.*/sell`, `/exchange/orders/MS.*/buy` at startup via `Promise.allSettled`; failed endpoints surface a banner and the rest still works. Sortable by clicking the column header (`headerKinds` map drives numeric/date/text comparator, `visibleHeaders.indexOf` keeps the row-cell mapping correct when columns hide). Search box does fuzzy or exact match. Selecting an item fetches the per-item buy/sell history and renders **candlestick + volume charts** via `chart.js` + `chartjs-chart-financial` — dynamic-imported on first chart render so the main bundle stays ~47 KB instead of 350+. The theme observer recolors charts on `data-bs-theme` flip. Module init is deferred via `onFirstShow('GE', Startup)` from `tabs.js` so opening the page without visiting GE never hits the network. |
+| [`tabs.js`](../../wwwroot/js/minescape/tabs.js) | Visibility state machine for the radio nav. Hides all `.main` divs except the current one, syncs `window.location.hash` on tab change, and on initial load applies the hash if present. Exports `onFirstShow(pageId, cb)` for deferred per-tab init (used by `ge.js`). On tab change, auto-focuses the input on Anagram/Beacon/Chest/Cypher/HotCold (and synthesizes a click on it so the typeahead opens its full candidate list without the user having to type). |
 | [`data.js`](../../wwwroot/js/minescape/data.js) | Fetches the five JSON lookup tables at module init (`Promise.allSettled`), exports `database` object keyed by name. Shows a top-of-page warning banner on partial failures. Module init uses **top-level await** — see `client-bundle.md`. |
 
 ## Shared helper modules
 
 - [`_search.js`](../../wwwroot/js/minescape/_search.js) — `levenshteinDistance`, `fuzzyMatch`, `exactMatch`, `normalize`. Used by anagram/beacon/chest typeaheads and by `ge.js`.
-- [`_typeahead.js`](../../wwwroot/js/minescape/_typeahead.js) — `attachTypeahead({inputId, resultsId, candidates, onSelect})`. Wires input + results + keyboard nav + outside-click for the 3 simple typeahead solvers.
+- [`_typeahead.js`](../../wwwroot/js/minescape/_typeahead.js) — `attachTypeahead({inputId, resultsId, candidates, onSelect})`. Wires input + results + keyboard nav + outside-click. Used directly by `_typeahead-solver.js` (the higher-level factory) — most new solvers should reach for the factory, not this primitive.
+- [`_typeahead-solver.js`](../../wwwroot/js/minescape/_typeahead-solver.js) — `createTypeaheadSolver({sourceKey, inputId, resultsId, solutionPrefix, renderName?})`. Higher-level factory that ties a database slice to a `solution-{prefix}-tip` / `-name` / `-url` / `-map` block. Backs anagram/beacon/chest in 7 lines each.
 - [`_solution.js`](../../wwwroot/js/minescape/_solution.js) — `renderMapIframe(containerId, location)` builds a safe MapNoOverlay iframe (`createElement` + `setAttribute` + `encodeURIComponent`, never `innerHTML` interpolation). Use this rather than building iframe markup by hand.
 - [`_dom.js`](../../wwwroot/js/minescape/_dom.js) — `onDomReady(fn)` (handles top-level-await timing, see `client-bundle.md`).
 - [`_chart.js`](../../wwwroot/js/minescape/_chart.js) — isolated Chart.js setup with static named imports for tree-shaking. Only imported via `await import(...)` from `ge.js`.
 
 ## Pattern for new typeahead-style solvers
 
-`anagram.js` (~30 lines) is the template:
+The factory in `_typeahead-solver.js` IS the template. New solvers should be a single call:
 
-1. Build a `candidates` array from the relevant slice of `database`.
-2. Call `attachTypeahead({...})` with an `onSelect` callback.
-3. In `onSelect`, call `renderMapIframe(containerId, location)` and set the solution DOM fields.
+```js
+import { createTypeaheadSolver } from './_typeahead-solver.js';
+createTypeaheadSolver({
+    sourceKey: 'foo',                 // key into the database object
+    inputId: 'FooInput',
+    resultsId: 'searchResultsFoo',
+    solutionPrefix: 'foo',            // maps to solution-foo-tip / -url / -map
+    renderName: false,                // true ⇒ also populates solution-foo-name
+});
+```
 
-`anagram.js`, `beacon.js`, and `chest.js` are nearly identical and would collapse into a single factory call cleanly — flagged for future refactor.
+Required DOM in `Index.cshtml`: an input/results pair with the IDs above, plus a `solution-{prefix}-tip`, `solution-{prefix}-url` (`<a>`), and `solution-{prefix}-map` (container for the iframe). With `renderName: true`, also a `solution-{prefix}-name`.
+
+## GE views
+
+`ge.js` switches `#detailsTable` between three modes by toggling `display` on the column TH ids `detailsTableItem` (the Item column) and `detailsTableUser` (the User column) plus showing/hiding the `geLatestFilter`, `geNavigation`, `viewLatestOffers`, and `refreshUserOffersCache` buttons:
+
+| View         | Trigger                       | Item col | User col | Toolbar buttons visible       |
+|--------------|-------------------------------|----------|----------|-------------------------------|
+| Latest       | Default + "View Latest Offers"| visible  | visible  | Items/All/Buy/Sell, Hide users|
+| Per-item     | Click an Item cell or search  | hidden   | visible  | "View Latest Offers", Hide users |
+| User-offers  | Click a User cell             | visible  | hidden   | "View Latest Offers", "Refresh", Hide users |
+
+Per-item rows omit the Item TD; user-offers rows omit the User TD. The sort logic in `ge.js` accounts for this via `visibleHeaders.indexOf(clickedHeader)` rather than raw column-index math, so clicking a header in any view maps to the correct row cell.
+
+### Click affordances on cells
+
+- **Item cell** (`.ge-clickable-item` + `data-item-symbol`): clicking populates the search input with the item name and runs `selectItem` (same as picking from search results). One delegated `click` on `tbody` handles all rows.
+- **User cell** (`.ge-clickable-user` + `data-user-id`): clicking opens the user-offers view via `displayUserOffers(userId, userName)`.
+- **Amount + Price cells** carry a native `title` tooltip via `formatTotalTitle(amount, price)` — `Total: 1.2M (1,234,567)`.
+
+Both clickable classes live in `wwwroot/css/site.css`, NOT in `Pages/Minescape/Index.cshtml.css`. Razor's CSS isolation appends a scope attribute to rules in the isolated file; JS-built rows don't carry that attribute, so isolated `cursor: pointer` wouldn't apply.
+
+### User-offers scan (per-item cache + rate-limit pause)
+
+The user-offers view fans out one `GET /exchange/symbol/{symbol}` request per known item, since there's no upstream "all offers by user" endpoint. Several pieces keep this tolerable:
+
+- **12-hour localStorage cache.** Each successful response is stored at `localStorage["geItemOffers:" + symbol]` as `{ data, expiresAt }`. `getCachedItemOffers` / `setCachedItemOffers` / `clearItemOffersCache` are the API. `selectItem` (per-item drill-down) also reads from this cache, so any item visited via either path warms the other.
+- **Concurrency cap of 5** via `runWithConcurrency(tasks, 5)`.
+- **Global pause + single-thread probe** on 429/503. `pausePromise` gates every worker; the first 429 triggers `pauseAndProbe(url, retryAfterMs, onChange)`, which sets the gate, aborts every in-flight request via `inFlightControllers` + `AbortController`, then probes the triggering URL alone until it returns anything other than 429/503. Other workers catch `AbortError`, loop back, wait on the gate, retry their own items. Items give up after 3 pause cycles (`MAX_PAUSE_CYCLES`); probe has a 5-minute hard deadline.
+- **"Refresh" button** (`#refreshUserOffersCache`, visible only in user-offers view) clears the cache and re-runs `displayUserOffers` for the last-viewed user (`lastUserOffersTarget`).
+
+The probe inside `pauseAndProbe` uses raw `fetch` (not `fetchAbortable`) so the trigger worker can't cancel itself. `selectItem` likewise uses raw `fetch` so background scans can't kill a user-initiated drill-down.

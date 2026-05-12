@@ -16,6 +16,10 @@ var solutionTileSize = 75
 var solutionInitial = null
 var solutionStep = 0
 var solutionSteps = null
+// One pre-rendered <canvas> per solved-tile index. Lets DrawSolution paint the
+// actual picture fragment for each cell instead of a numbered grey square.
+// Rebuilt each time Solve() runs against a fresh upload.
+var solutionTileCanvases = []
 
 let showDebug = false
 let showDebug2 = false
@@ -182,6 +186,17 @@ function Solve() {
     if (debug) console.log("solvedTiles")
     if (debug) console.log(solvedTiles)
 
+    // Pre-render each solved tile to its own small canvas so DrawSolution can
+    // just drawImage() with scaling instead of recreating ImageData per redraw.
+    solutionTileCanvases = solvedTiles.map(t => {
+        const c = document.createElement('canvas')
+        c.width = t.tileSize
+        c.height = t.tileSize
+        const ictx = c.getContext('2d')
+        ictx.putImageData(new ImageData(t.rect, t.tileSize, t.tileSize), 0, 0)
+        return c
+    })
+
     let unsolvedTiles = []
     for (let i = 0; i < 4; i++) {
         const y = uTopLeftPos.y + (i * tileSize)
@@ -292,16 +307,24 @@ function DrawSolution() {
         const tile = solutionInitial[i];
         const x = (i % 4) * solutionTileSize;
         const y = Math.floor(i / 4) * solutionTileSize;
-        if (tile === 15) {
-            // Draw the empty tile
-            solutionContext.fillStyle = colors.empty;
-        } else {
-            solutionContext.fillStyle = colors.tile;
-        }
-        solutionContext.fillRect(x, y, solutionTileSize, solutionTileSize);
 
-        // Draw tile numbers
-        if (tile !== 15) {
+        if (tile === 15) {
+            // Empty slot — flat black, no image.
+            solutionContext.fillStyle = colors.empty;
+            solutionContext.fillRect(x, y, solutionTileSize, solutionTileSize);
+            continue;
+        }
+
+        const tileCanvas = solutionTileCanvases[tile];
+        if (tileCanvas) {
+            // Paint the actual picture fragment from the original screenshot,
+            // scaled up to the solution tile size.
+            solutionContext.drawImage(tileCanvas, x, y, solutionTileSize, solutionTileSize);
+        } else {
+            // Fallback in case the canvases weren't built (shouldn't happen
+            // after a successful Solve()): grey square + tile number.
+            solutionContext.fillStyle = colors.tile;
+            solutionContext.fillRect(x, y, solutionTileSize, solutionTileSize);
             solutionContext.fillStyle = '#000';
             solutionContext.font = '24px Arial';
             solutionContext.textAlign = 'center';
@@ -339,12 +362,13 @@ function highlightMove() {
         const x = (tileToMoveIndex % 4) * solutionTileSize;
         const y = Math.floor(tileToMoveIndex / 4) * solutionTileSize;
 
-        solutionContext.fillStyle = colors.highlight;
+        // Translucent red wash + thick border so the underlying tile image
+        // stays readable while still standing out as "click this one".
+        solutionContext.fillStyle = 'rgba(255, 0, 0, 0.35)';
         solutionContext.fillRect(x, y, solutionTileSize, solutionTileSize);
-
-        // Draw number on highlighted tile
-        solutionContext.fillStyle = '#fff';
-        solutionContext.fillText(solutionInitial[tileToMoveIndex], x + solutionTileSize / 2, y + solutionTileSize / 2);
+        solutionContext.lineWidth = 4;
+        solutionContext.strokeStyle = colors.highlight;
+        solutionContext.strokeRect(x + 2, y + 2, solutionTileSize - 4, solutionTileSize - 4);
     }
 }
 

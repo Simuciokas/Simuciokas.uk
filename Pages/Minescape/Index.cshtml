@@ -308,6 +308,42 @@
                     </div>
 
                     <button class="btn btn-outline-secondary" id="viewLatestOffers" style="display: none;">View Latest Offers</button>
+                    @* Visible only while the user-offers view is active. Clears the
+                       per-item localStorage cache and re-scans for the current user. *@
+                    <button class="btn btn-outline-secondary" id="refreshUserOffersCache" style="display: none;"
+                            title="Re-fetch all item data for this user (bypasses 12h cache)">
+                        Refresh
+                    </button>
+
+                    @* Hide-users lives OUTSIDE geLatestFilter so it stays visible in the
+                       per-item view, where geLatestFilter is hidden. The filter state
+                       (hiddenUsers) persists across both views automatically. *@
+                    <div class="dropdown">
+                        <button class="btn btn-outline-secondary dropdown-toggle" type="button"
+                                data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                            @* Indicator dot to the left of the label. Gray when no users
+                               are filtered, green when at least one is. d-inline-block +
+                               explicit pixel size avoids the empty-.badge collapse issue. *@
+                            <span class="d-inline-block rounded-circle me-2 bg-secondary"
+                                  id="geHideUsersCount"
+                                  style="width: 10px; height: 10px;"
+                                  aria-label="filter status"></span>
+                            Hide users
+                        </button>
+                        <div class="dropdown-menu p-0" id="geUserFilterMenu" style="min-width: 240px;">
+                            <div class="px-2 py-2 border-bottom d-flex align-items-center justify-content-between bg-body">
+                                @* Wrapping the input + text in a single <label> means clicking
+                                   anywhere on the row toggles the checkbox — no extra JS needed. *@
+                                <label class="d-inline-flex align-items-center gap-2 mb-0 prevent-select" style="cursor: pointer;">
+                                    <input class="form-check-input m-0" type="checkbox" id="geUserFilterToggleAll">
+                                    <span class="small fw-semibold">Un/Check all</span>
+                                </label>
+                                <span class="small text-muted fw-semibold">Username</span>
+                            </div>
+                            <div id="geUserFilterList" class="px-2 py-2" style="max-height: 280px; overflow-y: auto;"></div>
+                            <div id="geUserFilterEmpty" class="px-2 py-2 text-muted small">No users loaded yet.</div>
+                        </div>
+                    </div>
 
                     <div class="input-group w-auto">
                         <input class="form-control" type="text" id="searchInput" placeholder="Search item by name or symbol..." autocomplete="off" style="width: 300px;">
@@ -332,13 +368,17 @@
                         <th id="detailsTableItem">Item</th>
                         <th>Amount</th>
                         <th>Price</th>
-                        <th>User</th>
+                        <th id="detailsTableUser">User</th>
                         <th>Timestamp<span class="sort-icon" style="position: absolute; margin-left: 5px;">▼</span></th>
                     </tr>
                 </thead>
                 <tbody class="table-group-divider"></tbody>
             </table>
-            <div class="d-flex justify-content-center" id="geNavigation">
+            @* position-relative on the wrapper lets the hidden-count badge sit
+               at the right edge without consuming flex space, so the centered
+               page buttons stay centered regardless of the badge's width or
+               whether it's visible at all. *@
+            <div class="d-flex justify-content-center position-relative" id="geNavigation">
                 <div class="btn-group d-flex justify-content-center align-items-center">
                     <button class="btn btn-outline-secondary generic" disabled>First</button>
                     <button class="btn btn-outline-secondary generic" disabled>Previous</button>
@@ -349,6 +389,11 @@
                     <button class="btn btn-outline-secondary">5</button>
                     <button class="btn btn-outline-secondary generic">Next</button>
                 </div>
+                <span class="position-absolute end-0 top-50 translate-middle-y pe-3 small text-muted"
+                      id="geHiddenCount" style="visibility: hidden;"
+                      title="Rows filtered out by the user filter">
+                    <span id="geHiddenCountValue">0</span>&nbsp;hidden
+                </span>
             </div>
         </div>
 

@@ -9,18 +9,19 @@ Defined in `Helpers/SuggestionEndpoints.cs`. Antiforgery is disabled on this rou
 ### Pipeline
 
 1. **Resolve client IP** from `CF-Connecting-IP` (see `server.md`).
-2. **Rate-limit check** BEFORE reading the form body — counts rows in `Suggestions` for this IP+type within the last hour. If ≥ `SuggestionLimitPerHour`, return 429 immediately. Saves the body-read cost on a rate-limited client.
+2. **Rate-limit check** BEFORE reading the form body — counts rows in `Suggestions` for this IP+type within the last hour. If ≥ `SuggestionLimitPerHour`, return 400 immediately. Saves the body-read cost on a rate-limited client.
 3. **Validate `{type}`** against `SuggestionTypes.Allowed` (case-insensitive). 400 if not in allowlist.
-4. **ReadFormAsync** to materialize the multipart payload.
-5. **Turnstile verifier** runs (no-op if `Turnstile.Enabled=false`).
-6. **Attachment validation** against `UploadOptions`:
+4. **ReadFormAsync** to materialize the multipart payload. The route has a `RequestSizeLimitAttribute` of `MaxTotalSizeBytes + 2 MB` headroom, so Kestrel rejects oversized requests before the body finishes streaming.
+5. **Turnstile verifier** runs (short-circuits to `true` if `Turnstile.Enabled=false` or `SecretKey` is empty).
+6. **Note length cap** — `form["Note"]` over `MaxNoteLength` (5000) → 400, before any disk I/O.
+7. **Attachment validation** against `UploadOptions`:
    - `MaxFilesPerRequest` — too many files → 400
    - `MaxTotalSizeBytes` — sum of file sizes → 400
    - `MaxFileSizeBytes` — per-file → 400
    - `AllowedExtensions` — extension allowlist on `IFormFile.FileName` → 400
-7. **Write files** to `uploads/` (relative to content root) as `<Guid>_<originalName>`. Comma-joined relative paths stored in `Suggestions.AttachmentPaths`.
-8. **Insert** suggestion row via `SuggestionRepository`.
-9. Log decision with named parameters `SuggestionType`, `ClientIp`, `AttachmentCount`.
+8. **Write files** to `uploads/` (relative to content root) as `<Guid>_<originalName>`. Comma-joined relative paths stored in `Suggestions.AttachmentPaths`.
+9. **Insert** suggestion row via `SuggestionRepository`. If the insert throws, every file written in step 8 is deleted on the way out so `uploads/` doesn't accumulate orphans.
+10. Log decision with named parameters `SuggestionType`, `ClientIp`, `AttachmentCount`.
 
 ### Allowed types
 
@@ -43,10 +44,20 @@ Bound from the `Upload` config section:
 
 `uploads/` directory at the content root. **Excluded from rsync deploys** (see `deploy.md`), so changes don't get wiped on deploy. Not served by any static file mount (intentional — no public access).
 
-### Known gaps
+## Feedback endpoint (related)
+
+`POST /api/feedback` (in `Helpers/FeedbackEndpoints.cs`) shares some of the same defensive shape:
+
+- **Soft CSRF gate**: requires header `X-Requested-With: XMLHttpRequest`. Cross-origin form posts can't add this header without a CORS preflight that the endpoint never answers.
+- **Rating bounds**: must be 1–10. Reject otherwise.
+- **Notes length**: capped at 5000 chars.
+- **Per-IP dedup window**: 90 days. A re-submit within the window returns 200 with "already submitted recently" and silently no-ops.
+
+Client-side: `wwwroot/js/main.js` caches the dedup decision in `localStorage["feedback-handled-at"]` for the same 90 days so returning visitors skip the `/api/feedback/needed` round-trip. The close-button on the toast just records dismissal locally — it does NOT POST a rating-0 (which would fail the bounds check anyway).
+
+## Known gaps
 
 - Extension allowlist trusts `IFormFile.FileName` — no magic-byte check.
 - Filename written to disk is `Guid + "_" + Path.GetFileName(file.FileName)`. `Path.GetFileName` on Linux doesn't strip Windows separators, so `..\..\evil.png` is preserved verbatim. The Guid prefix keeps the path inside `uploads/` so traversal is contained, but the filename itself can contain garbage.
-- No `RequestSizeLimit` attribute or `FormOptions.MultipartBodyLengthLimit` is set, so Kestrel's default 30 MB body limit applies — larger than the configured `MaxTotalSizeBytes`. Request is read fully before being rejected.
 
-These are tracked but not yet fixed. If you change upload code, fix the relevant one while you're there.
+If you change upload code, fix the relevant one while you're there.

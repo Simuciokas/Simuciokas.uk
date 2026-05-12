@@ -31,16 +31,21 @@ All migrations live in `Helpers/SchemaMigrator.cs` as `(int Version, string Sql)
 1. Append a new entry to the migrations array with the next version number.
 2. If the migration's effect could already be present on a legacy DB (e.g. you're adding something that was hand-applied in prod), also update `BackfillFromExistingSchema` so the runner knows to mark it as applied without re-running.
 
-A `SchemaVersion` table tracks applied versions. Each migration runs in its own transaction. The runner opens the connection if it isn't already open.
+Current migration history:
+- **v1** — `Feedback` and `Suggestions` tables.
+- **v2** — `Suggestions.AttachmentPaths TEXT` column.
+- **v3** — `CREATE INDEX IF NOT EXISTS IX_Suggestions_IP_Type_Created ON Suggestions(IPAddress, Type, Created)` + `IX_Feedback_IP_Created ON Feedback(IPAddress, Created)`. The `IF NOT EXISTS` makes the migration self-backfilling; no entry needed in `BackfillFromExistingSchema`.
+
+A `SchemaVersion` table tracks applied versions. Each migration runs in its own transaction. The runner opens the connection if it isn't already open, then sets `PRAGMA journal_mode=WAL` (so readers don't block on the rate-limit count / feedback-needed queries when a write is in flight). WAL is a file-level persistent setting — once on, it stays on across connections.
 
 On first boot against a pre-existing DB (e.g. prod), `BackfillFromExistingSchema` inspects `sqlite_master` / `pragma table_info` and inserts rows for migrations whose effects are already present — so the runner is idempotent against legacy databases.
 
+`SchemaMigratorTests` covers fresh-DB / legacy-v1+v2-shape / legacy-v1-only / idempotency.
+
 ## Hot queries
 
-- Every suggestion submit: `SELECT COUNT(*) FROM Suggestions WHERE IPAddress=? AND Created>=? AND Type=?`
-- Every page load: `SELECT * FROM Feedback WHERE IPAddress=? ORDER BY Created DESC LIMIT 1` (from `/api/feedback/needed`)
-
-Both run unindexed today. Add an `IX_Suggestions_IP_Type_Created` and `IX_Feedback_IP_Created` migration if either becomes a problem.
+- Every suggestion submit: `SELECT COUNT(*) FROM Suggestions WHERE IPAddress=? AND Created>=? AND Type=?` — covered by `IX_Suggestions_IP_Type_Created`.
+- Every page load: `SELECT * FROM Feedback WHERE IPAddress=? ORDER BY Created DESC LIMIT 1` (from `/api/feedback/needed`) — covered by `IX_Feedback_IP_Created`. The client also caches this in `localStorage["feedback-handled-at"]` for 90 days, so a returning visitor doesn't hit this query at all.
 
 ## Test DBs
 

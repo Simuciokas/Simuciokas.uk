@@ -6,9 +6,12 @@ Read this before adding tests or debugging a flaky one.
 
 All tests are under `tests/SimuciokasUK.Tests/`:
 
-- **Endpoint tests** — `FeedbackEndpointsTests.cs`, `SuggestionEndpointsTests.cs`. xUnit + `WebApplicationFactory<Program>` via `TestApplicationFactory`. Each test class gets a temp-file SQLite. ~40ms total.
+- **Endpoint tests** — `FeedbackEndpointsTests.cs`, `SuggestionEndpointsTests.cs`. xUnit + `WebApplicationFactory<Program>` via `TestApplicationFactory`. Each test class gets a temp-file SQLite. Covers rate-limit, bounds (`Rating` 1–10, `Notes` length), `X-Requested-With` CSRF gate, type allowlist, extension allowlist, and an **image-upload round-trip** test that POSTs bytes, reads the resulting row's `AttachmentPaths` from SQLite directly, resolves it to a physical file under `<ContentRoot>/uploads/`, and verifies the bytes match before cleaning up.
+- **Unit tests** — `TurnstileVerifierTests.cs` and `SchemaMigratorTests.cs`. No `WebApplicationFactory` — they build their own collaborators (a fake `HttpMessageHandler`, a temp SQLite file) for fast isolated checks. `TurnstileVerifierTests` covers the disabled/empty-secret short-circuits, success/failure body shapes, non-2xx, network exceptions, and the form-field payload. `SchemaMigratorTests` covers fresh DB, legacy DBs at v1-only and v1+v2 shapes, and re-run idempotency via a sentinel `Applied` value.
 - **Playwright E2E** — `PlaywrightSmokeTests.cs`. Marked `[Trait("Category", "E2E")]`. ~10s total. Drives Chromium via `PlaywrightFixture`.
 - **Consistency tests** — `PageConsistencyTests.cs`. Asserts `SuggestionTypes.Allowed` matches the radio nav in `Pages/Minescape/Index.cshtml` AND the imports in `_entry.js`.
+
+`TestApplicationFactory` exposes the resolved `ContentRoot` as a public property so the image-upload test can resolve `AttachmentPaths` back to physical files for byte comparison.
 
 ## Running
 
@@ -34,7 +37,11 @@ CI does this via `--with-deps chromium`.
 dotnet exec SimuciokasUK.dll --urls http://127.0.0.1:0
 ```
 
-It scrapes the bound URL from the JSON log line, then points Chromium at it. The fixture also:
+It scrapes the bound URL from the JSON log line, then points Chromium at it.
+
+**Watch out — the fixture loads `bin/Debug/net8.0/SimuciokasUK.dll`** specifically. If you've been building `--configuration Release`, the Debug DLL is stale and E2E tests run the old binary. Symptom: tests fail in ways that don't match your source. Fix: `dotnet build --configuration Debug` before running E2E.
+
+The fixture also:
 
 - Sweeps stale `simuciokas-{e2e,tests}-*.db` files older than 1h from `%TEMP%` on init.
 - Registers a default `Playwright.RouteAsync` mock for `api.gameslabs.net/**` returning `[]`, so unrelated tests don't make real network calls. The GE test installs its own mock on top.

@@ -40,7 +40,17 @@ A shared `FileExtensionContentTypeProvider` forces:
 
 `StaticFileAliasExtensions.SetCacheControl` runs on both the default static-file middleware and every aliased mount:
 
-- `?v=...` query (from `asp-append-version`), OR path under `wwwroot/lib/bootstrap-5.3.5-dist`, OR anything under `wwwroot/dist/` → `Cache-Control: public, max-age=31536000, immutable`
+- `?v=...` query (from `asp-append-version`), OR path containing both `bootstrap-` and `-dist` (any Bootstrap version), OR anything under `wwwroot/dist/` → `Cache-Control: public, max-age=31536000, immutable`
 - Everything else → `Cache-Control: public, max-age=3600`
 
 The `_Layout.cshtml` and page-specific `<script>`/`<link>` tags use `asp-append-version="true"` for cache-busting, which combined with the immutable max-age gives one-fetch-forever per content hash and instant invalidation on deploy. Don't drop `asp-append-version` on assets that change.
+
+## Per-worker CSP override
+
+The puzzle solver worker (`/dist/puzzle-solver.worker.js`) needs `'unsafe-eval'` because of `ndarray`'s `new Function(code)` codegen — bundling that into the document CSP would weaken the whole page. `SetCacheControl` therefore emits a **separate, looser `Content-Security-Policy` header** specifically for that one response:
+
+```
+default-src 'self'; script-src 'self' 'unsafe-eval'; connect-src 'self'
+```
+
+Workers inherit their CSP from their own response, not the parent document's. Adding any other worker that needs different rules? Mirror this pattern and add the path check in `SetCacheControl`.

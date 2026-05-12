@@ -26,6 +26,13 @@ let initialOffers = [];
 let items = [];
 const userCache = {};
 let candleChart, volumeChart;
+
+// Set of usernames the user has checked to filter OUT of the latest-offers
+// table. Persists across mode/page changes within a session so toggling Buy
+// only doesn't clear the user's filter. Stale entries (users no longer in the
+// current offers) stay in the Set so the filter snaps back if the user
+// reappears on a different page.
+const hiddenUsers = new Set();
 const buyIcon = `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#4caf50" width="20" height="20">
   <path d="M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zm10-6V5H6v7H4v2h2v7h2v-7h8v7h2v-7h2v-2h-2zm-2 0H8V7h8v5z"/>
@@ -55,6 +62,8 @@ onFirstShow('GE', Startup);
 async function ViewInitialOffers() {
     try {
         document.getElementById('detailsTableItem').style.display = ''
+        document.getElementById('detailsTableUser').style.display = ''
+        document.getElementById('refreshUserOffersCache').style.display = 'none'
         showingInitial = true
         const settings = GetSettings()
         const pages = Array.from({ length: settings.pageRange }, (_, i) => settings.page + i)
@@ -228,13 +237,22 @@ async function selectItem(item) {
     document.getElementById('searchResults').style.display = 'none';
 
     try {
-        const [detailsRes, candlesRes] = await Promise.all([
-            fetch(`https://api.gameslabs.net/1.0.0/exchange/symbol/${item.symbol}`),
-            fetch(`https://api.gameslabs.net/1.0.0/exchange/symbol/${item.symbol}/candles?timeFrame=day`)
-        ]);
+        // Reuse the user-offers cache for the symbol details endpoint — it's the
+        // exact same URL/response shape, so a recent user-offers scan already
+        // has this data and we can skip the network round-trip. The candles
+        // endpoint is per-item-history and not part of that cache; always fetch.
+        const cachedDetails = getCachedItemOffers(item.symbol);
+        const detailsPromise = cachedDetails
+            ? Promise.resolve(cachedDetails)
+            : fetch(`https://api.gameslabs.net/1.0.0/exchange/symbol/${item.symbol}`)
+                .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+                .then(d => { setCachedItemOffers(item.symbol, d); return d; });
 
-        const detailsData = await detailsRes.json();
-        const candlesData = await candlesRes.json();
+        const candlesPromise = fetch(
+            `https://api.gameslabs.net/1.0.0/exchange/symbol/${item.symbol}/candles?timeFrame=day`
+        ).then(r => r.json());
+
+        const [detailsData, candlesData] = await Promise.all([detailsPromise, candlesPromise]);
 
         await displayDetails(detailsData);
         displayCandlestickChart(candlesData, item.name);
@@ -270,6 +288,15 @@ function formatNumber(num) {
     return num.toString();
 }
 
+// Builds the hover tooltip for Amount + Price cells. Shows both the
+// abbreviated total (matches the column styling) and the full integer with
+// thousands separators (for when precision matters).
+function formatTotalTitle(amount, price) {
+    const total = Number(amount) * Number(price);
+    if (!Number.isFinite(total)) return 'Total: n/a';
+    return `Total: ${formatNumber(total)} (${total.toLocaleString()})`;
+}
+
 async function displayInitial() {
     document.getElementById('candlesChart').style.display = 'none';
     document.getElementById('volumeChart').style.display = 'none';
@@ -284,30 +311,39 @@ async function displayInitial() {
     for (const entry of initialOffers) {
         const row = document.createElement('tr');
         const username = await resolveUser(entry.user);
+        row.dataset.username = username;
         const typeIcon = entry.type === 'buy' ? buyIcon : sellIcon;
         const item = items.find(i => i.symbol === entry.symbol);
         const itemName = item ? item.name : entry.symbol;
+        const totalTitle = formatTotalTitle(entry.amount, entry.price);
+        // data-item-symbol / data-user-id on the cells are the hooks for the
+        // delegated click listener below (drill into per-item view / user view).
         row.innerHTML = `
           <td>
                 ${typeIcon}
                 <span>${entry.type.charAt(0).toUpperCase() + entry.type.slice(1)}</span>
             </td>
-          <td>${itemName}</td>
-          <td>${formatNumber(entry.amount)}</td>
-          <td>${formatNumber(entry.price)}</td>
-          <td>${username}</td>
+          <td class="ge-clickable-item" data-item-symbol="${entry.symbol}">${itemName}</td>
+          <td title="${totalTitle}">${formatNumber(entry.amount)}</td>
+          <td title="${totalTitle}">${formatNumber(entry.price)}</td>
+          <td class="ge-clickable-user" data-user-id="${entry.user}">${username}</td>
           <td data-timestamp="${entry.timestamp}">${new Date(entry.timestamp).toLocaleString()}</td>
         `;
         tbody.appendChild(row);
     }
 
     table.style.display = 'table';
+    rebuildUserFilterDropdown(initialOffers.map(o => userCache[o.user] ?? o.user));
+    applyUserFilter();
 }
 
 async function displayDetails(data) {
     await loadChartLibrary();
     showingInitial = false
     document.getElementById('detailsTableItem').style.display = 'none'
+    // Restore User column in case we came from the user-offers view, which hides it.
+    document.getElementById('detailsTableUser').style.display = ''
+    document.getElementById('refreshUserOffersCache').style.display = 'none'
     document.getElementById('geLatestFilter').style.display = 'none'
     document.getElementById('geNavigation').classList.remove("d-flex")
     document.getElementById('geNavigation').classList.add("d-none")
@@ -318,28 +354,393 @@ async function displayDetails(data) {
 
     const combined = [...data.buy, ...data.sell]
 
+    // Resolve usernames for THIS item's offers in parallel — the per-item buy/sell
+    // history may include users we haven't seen on the latest-offers page.
     await Promise.all(
-        [...new Set(initialOffers.map(entry => entry.user))].map(entry => resolveUser(entry))
+        [...new Set(combined.map(entry => entry.user))].map(entry => resolveUser(entry))
     )
 
     for (const entry of combined) {
         const row = document.createElement('tr')
         const username = await resolveUser(entry.user)
+        row.dataset.username = username
         const typeIcon = entry.type === 'buy' ? buyIcon : sellIcon
+        const totalTitle = formatTotalTitle(entry.amount, entry.price);
         row.innerHTML = `
           <td style="display: flex; align-items: center; gap: 6px;">
                 ${typeIcon}
                 <span>${entry.type.charAt(0).toUpperCase() + entry.type.slice(1)}</span>
             </td>
-          <td>${formatNumber(entry.amount)}</td>
-          <td>${formatNumber(entry.price)}</td>
-          <td>${username}</td>
+          <td title="${totalTitle}">${formatNumber(entry.amount)}</td>
+          <td title="${totalTitle}">${formatNumber(entry.price)}</td>
+          <td class="ge-clickable-user" data-user-id="${entry.user}">${username}</td>
           <td data-timestamp="${entry.timestamp}">${new Date(entry.timestamp).toLocaleString()}</td>
         `
         tbody.appendChild(row)
     }
 
     table.style.display = 'table'
+    // Per-item view shares the same hiddenUsers Set as the latest view, so a
+    // filter applied here also applies after going back to View Latest Offers.
+    rebuildUserFilterDropdown(combined.map(o => userCache[o.user] ?? o.user));
+    applyUserFilter();
+}
+
+// ----- Per-item offer cache + rate-limit-aware fetch --------------------
+
+// Twelve-hour LRU-ish cache of `/exchange/symbol/{s}` responses, keyed by
+// symbol. Backed by localStorage so the cache survives reloads (the user
+// view fans out one request per item, which is heavy without caching).
+// Entries are JSON: { data, expiresAt }.
+const ITEM_OFFER_TTL_MS = 12 * 60 * 60 * 1000;
+const ITEM_OFFER_CACHE_PREFIX = 'geItemOffers:';
+
+function getCachedItemOffers(symbol) {
+    try {
+        const raw = localStorage.getItem(ITEM_OFFER_CACHE_PREFIX + symbol);
+        if (!raw) return null;
+        const entry = JSON.parse(raw);
+        if (!entry || typeof entry.expiresAt !== 'number' || Date.now() > entry.expiresAt) {
+            localStorage.removeItem(ITEM_OFFER_CACHE_PREFIX + symbol);
+            return null;
+        }
+        return entry.data;
+    } catch { return null; }
+}
+
+function setCachedItemOffers(symbol, data) {
+    try {
+        localStorage.setItem(
+            ITEM_OFFER_CACHE_PREFIX + symbol,
+            JSON.stringify({ data, expiresAt: Date.now() + ITEM_OFFER_TTL_MS })
+        );
+    } catch (e) {
+        // Quota or disabled storage — silently degrade to no caching.
+        console.warn('GE cache write failed:', e);
+    }
+}
+
+function clearItemOffersCache() {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(ITEM_OFFER_CACHE_PREFIX)) keys.push(k);
+    }
+    keys.forEach(k => localStorage.removeItem(k));
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// ----- Global rate-limit pause + probe -----------------------------------
+//
+// When ANY scanner-worker gets 429/503:
+//   1. Sets `pausePromise` — the gate every worker awaits before its next fetch.
+//   2. Aborts every currently-in-flight scanner request via AbortController, so
+//      the other workers stop banging on the rate-limited API immediately
+//      (they don't even wait for their own 429 to come back).
+//   3. Runs a single-threaded probe loop on the triggering URL until the API
+//      returns something other than 429/503.
+//   4. Clears the gate. Aborted workers loop back and retry their items.
+// Items only give up if they hit MAX_PAUSE_CYCLES rounds of "the probe finished
+// but my retry still got 429" — meaning the API never gave a usable window.
+let pausePromise = null;
+const PROBE_DEADLINE_MS = 5 * 60 * 1000;
+
+// Every scanner fetch registers its AbortController here so a pause-trigger
+// can cancel all of them at once. The probe inside pauseAndProbe uses raw
+// fetch (not fetchAbortable) and therefore CAN'T cancel itself.
+const inFlightControllers = new Set();
+
+async function fetchAbortable(url) {
+    const controller = new AbortController();
+    inFlightControllers.add(controller);
+    try {
+        return await fetch(url, { signal: controller.signal });
+    } finally {
+        inFlightControllers.delete(controller);
+    }
+}
+
+function abortAllInFlight() {
+    for (const c of inFlightControllers) {
+        try { c.abort(); } catch { /* already aborted */ }
+    }
+}
+
+async function waitForUnpaused() {
+    while (pausePromise) await pausePromise;
+}
+
+// Returns true if the API recovered (or another worker already finished the
+// probe), false if our own probe hit the deadline without recovering.
+async function pauseAndProbe(probeUrl, initialWaitMs, onPauseChange) {
+    if (pausePromise) {
+        // Piggy-back on the ongoing probe instead of starting a new one.
+        await pausePromise;
+        return true;
+    }
+
+    let resolvePause;
+    pausePromise = new Promise(r => { resolvePause = r; });
+    onPauseChange?.(true);
+
+    // Cancel everyone else's in-flight scanner requests so the API gets the
+    // probe ONLY for the duration of recovery. Order matters: pausePromise must
+    // be set BEFORE we abort, so aborted workers see the gate when they loop.
+    abortAllInFlight();
+
+    const deadline = Date.now() + PROBE_DEADLINE_MS;
+    let recovered = false;
+
+    try {
+        // Initial wait honors whatever the server told us via Retry-After.
+        await sleep(initialWaitMs);
+
+        let attempt = 0;
+        while (Date.now() < deadline) {
+            try {
+                const r = await fetch(probeUrl);
+                if (r.status !== 429 && r.status !== 503) {
+                    // Drain the body so the connection closes cleanly. We
+                    // discard the value — workers will refetch through the
+                    // normal cache path.
+                    if (r.ok) await r.text().catch(() => {});
+                    recovered = true;
+                    return true;
+                }
+                const ra = parseInt(r.headers.get('Retry-After') || '', 10);
+                const wait = Number.isFinite(ra) && ra > 0
+                    ? ra * 1000
+                    : Math.min((2 ** Math.min(attempt, 5)) * 1000, 30_000);
+                attempt++;
+                await sleep(wait);
+            } catch {
+                // Network blip during probe — keep trying within the deadline.
+                await sleep(Math.min((2 ** Math.min(attempt, 5)) * 1000, 30_000));
+                attempt++;
+            }
+        }
+        return false;
+    } finally {
+        pausePromise = null;
+        resolvePause();
+        onPauseChange?.(false);
+    }
+}
+
+// Fetch a single symbol's offers. Three failure modes, each retried differently:
+//   * Aborted by the pause system → loop back, wait for the probe, retry. No
+//     count against either budget (the cancel wasn't our fault).
+//   * Network error → exponential backoff, up to maxRetries.
+//   * 429/503 → trigger (or piggy-back on) the global pause. Counts toward
+//     MAX_PAUSE_CYCLES; we give up after 3 rounds of recovered-then-still-429.
+async function fetchItemOffersWithBackoff(symbol, maxRetries = 2, onPauseChange = null) {
+    const MAX_PAUSE_CYCLES = 3;
+    let networkAttempts = 0;
+    let pauseCycles = 0;
+
+    while (true) {
+        await waitForUnpaused();
+
+        let res;
+        try {
+            res = await fetchAbortable(`https://api.gameslabs.net/1.0.0/exchange/symbol/${symbol}`);
+        } catch (err) {
+            // AbortError = killed by the pause system; loop back and retry.
+            if (err && err.name === 'AbortError') continue;
+            if (networkAttempts >= maxRetries) throw err;
+            networkAttempts++;
+            await sleep((2 ** networkAttempts) * 500);
+            continue;
+        }
+
+        if (res.status === 429 || res.status === 503) {
+            if (pauseCycles >= MAX_PAUSE_CYCLES) {
+                throw new Error(`Rate-limited (${pauseCycles} pause cycles)`);
+            }
+            pauseCycles++;
+            const ra = parseInt(res.headers.get('Retry-After') || '', 10);
+            const initialWait = Number.isFinite(ra) && ra > 0 ? ra * 1000 : 2000;
+            await pauseAndProbe(
+                `https://api.gameslabs.net/1.0.0/exchange/symbol/${symbol}`,
+                initialWait,
+                onPauseChange,
+            );
+            continue;
+        }
+
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+    }
+}
+
+// Run an array of () => Promise tasks with a concurrency cap. Returns settled
+// results in input order, same shape as Promise.allSettled.
+async function runWithConcurrency(tasks, concurrency) {
+    const results = new Array(tasks.length);
+    let next = 0;
+    async function worker() {
+        while (true) {
+            const i = next++;
+            if (i >= tasks.length) return;
+            try {
+                results[i] = { status: 'fulfilled', value: await tasks[i]() };
+            } catch (reason) {
+                results[i] = { status: 'rejected', reason };
+            }
+        }
+    }
+    await Promise.all(Array.from({ length: concurrency }, worker));
+    return results;
+}
+
+// Remember the last user we scanned so the Refresh button can re-run for them.
+let lastUserOffersTarget = null;
+
+// ----- User-offers view --------------------------------------------------
+
+// Scan every item's buy+sell history for offers from a single user. There's no
+// API endpoint for "all offers by user X", so we issue one /symbol/{s} request
+// per known item. Requests are concurrency-limited (5 in flight) with retry on
+// 429/503, and successful responses cache for 12 hours in localStorage. The
+// Refresh button clears the cache and re-runs this function.
+async function displayUserOffers(userId, userName) {
+    showingInitial = false;
+    document.getElementById('candlesChart').style.display = 'none';
+    document.getElementById('volumeChart').style.display = 'none';
+    document.getElementById('detailsTableItem').style.display = '';
+    document.getElementById('detailsTableUser').style.display = 'none';
+    document.getElementById('geLatestFilter').style.display = 'none';
+    document.getElementById('geNavigation').classList.remove('d-flex');
+    document.getElementById('geNavigation').classList.add('d-none');
+    document.getElementById('viewLatestOffers').style.display = '';
+    document.getElementById('refreshUserOffersCache').style.display = '';
+
+    lastUserOffersTarget = { userId, userName };
+
+    const table = document.getElementById('detailsTable');
+    const tbody = table.querySelector('tbody');
+
+    if (!items.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">No item list loaded — try View Latest Offers first.</td></tr>';
+        table.style.display = 'table';
+        return;
+    }
+
+    // Progress row. Single row that updates in place — innerHTML rewrites are
+    // fine at this scale (one tick per item completion, ~hundreds of items).
+    const total = items.length;
+    let completed = 0;
+    let cacheHits = 0;
+    let rateLimitedFailures = 0;
+    let pauseCount = 0;
+    let isPaused = false;
+    const renderProgress = () => {
+        const cacheNote = cacheHits > 0 ? ` (${cacheHits} cached)` : '';
+        const statusNote = isPaused
+            ? ` — <span class="text-warning">API rate-limited, probing for recovery...</span>`
+            : '';
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">
+            Scanning <span id="ge-user-scan-progress"></span> / ${total} items for <strong></strong>${cacheNote}${statusNote}
+        </td></tr>`;
+        tbody.querySelector('strong').textContent = userName;
+        tbody.querySelector('#ge-user-scan-progress').textContent = completed;
+    };
+    renderProgress();
+    table.style.display = 'table';
+
+    // Single shared callback — the global pause flips at most one worker at a
+    // time, so counting toggles is safe even without locking.
+    const onPauseChange = (paused) => {
+        isPaused = paused;
+        if (paused) pauseCount++;
+        renderProgress();
+    };
+
+    // One task per item. Cache hits resolve synchronously-fast; cache misses
+    // go through the rate-limit-aware fetch that pauses ALL workers on 429.
+    const tasks = items.map(item => async () => {
+        const cached = getCachedItemOffers(item.symbol);
+        if (cached) {
+            cacheHits++;
+            completed++;
+            renderProgress();
+            return { item, data: cached };
+        }
+        try {
+            const data = await fetchItemOffersWithBackoff(item.symbol, 2, onPauseChange);
+            setCachedItemOffers(item.symbol, data);
+            return { item, data };
+        } catch (e) {
+            if (/Rate-limited/.test(String(e?.message))) rateLimitedFailures++;
+            throw e;
+        } finally {
+            completed++;
+            renderProgress();
+        }
+    });
+
+    const responses = await runWithConcurrency(tasks, 5);
+
+    const userOffers = [];
+    let failedCount = 0;
+    for (const res of responses) {
+        if (res.status !== 'fulfilled') { failedCount++; continue; }
+        const { item, data } = res.value;
+        const all = [...(data.buy || []), ...(data.sell || [])];
+        for (const offer of all) {
+            if (offer.user !== userId) continue;
+            userOffers.push({ ...offer, symbol: item.symbol, itemName: item.name });
+        }
+    }
+    userOffers.sort((a, b) => b.timestamp - a.timestamp);
+
+    tbody.innerHTML = '';
+
+    if (failedCount > 0) {
+        const note = document.createElement('tr');
+        note.innerHTML = `<td colspan="6" class="text-center text-warning small"></td>`;
+        const reason = rateLimitedFailures >= failedCount / 2
+            ? `the API stayed rate-limited through ${pauseCount} recovery probes — Refresh to retry`
+            : `network errors prevented some lookups`;
+        note.querySelector('td').textContent =
+            `${failedCount} of ${items.length} item lookups failed (${reason}). Results below may be incomplete.`;
+        tbody.appendChild(note);
+    }
+
+    if (!userOffers.length) {
+        const empty = document.createElement('tr');
+        empty.innerHTML = `<td colspan="6" class="text-center text-muted"></td>`;
+        empty.querySelector('td').textContent = `No active offers found for ${userName}.`;
+        tbody.appendChild(empty);
+        // Still rebuild the dropdown so the badge state stays consistent.
+        rebuildUserFilterDropdown([userName]);
+        applyUserFilter();
+        return;
+    }
+
+    for (const entry of userOffers) {
+        const row = document.createElement('tr');
+        row.dataset.username = userName;
+        const typeIcon = entry.type === 'buy' ? buyIcon : sellIcon;
+        const totalTitle = formatTotalTitle(entry.amount, entry.price);
+        row.innerHTML = `
+          <td>
+                ${typeIcon}
+                <span>${entry.type.charAt(0).toUpperCase() + entry.type.slice(1)}</span>
+            </td>
+          <td class="ge-clickable-item" data-item-symbol="${entry.symbol}">${entry.itemName}</td>
+          <td title="${totalTitle}">${formatNumber(entry.amount)}</td>
+          <td title="${totalTitle}">${formatNumber(entry.price)}</td>
+          <td data-timestamp="${entry.timestamp}">${new Date(entry.timestamp).toLocaleString()}</td>
+        `;
+        tbody.appendChild(row);
+    }
+
+    // The dropdown shows only this user; the filter persists across views so
+    // if they were already hidden, the green dot stays lit (rows hide too).
+    rebuildUserFilterDropdown([userName]);
+    applyUserFilter();
 }
 
 const observer = new MutationObserver(() => {
@@ -682,6 +1083,12 @@ document.getElementById('viewLatestOffers').addEventListener("click", function (
     ViewInitialOffers();
 });
 
+document.getElementById('refreshUserOffersCache').addEventListener('click', function () {
+    if (!lastUserOffersTarget) return;
+    clearItemOffersCache();
+    displayUserOffers(lastUserOffersTarget.userId, lastUserOffersTarget.userName);
+});
+
 // Debounce the typeahead so fuzzyMatch over the full item list runs at most
 // once per ~120ms of typing rather than on every keystroke.
 let searchDebounce;
@@ -715,66 +1122,203 @@ document.getElementById('fuzzySearchToggle').addEventListener('change', () => {
 
 onDomReady(function () {
     const table = document.getElementById('detailsTable');
-    const headers = table.querySelectorAll('th');
-    let sortDirection = {};
+    const headers = Array.from(table.querySelectorAll('th'));
 
-    headers.forEach((header, index) => {
+    // Each column's semantic role. Looking it up by header text keeps the sort
+    // independent of column index, which differs between views: the latest view
+    // shows all 6 columns, the per-item view hides Item, and the user-offers
+    // view hides User. Rendered rows omit the hidden column's TD entirely, so
+    // clicked-header index alone is unreliable.
+    const headerKinds = {
+        Type: 'text',
+        Item: 'text',
+        Amount: 'number',
+        Price: 'number',
+        User: 'text',
+        Timestamp: 'date',
+    };
+    const headerText = h => h.textContent.replace(/[▲▼]/g, '').trim();
+
+    // sortDirection is keyed by header NAME, not header index, so toggling
+    // "Amount" stays consistent across views even though Amount's column
+    // position changes when other columns hide.
+    const sortDirection = {};
+
+    headers.forEach(header => {
         header.style.cursor = 'pointer';
         header.addEventListener('click', () => {
-            sortTableByColumn(table, index);
-            updateSortIcons(index);
+            if (header.style.display === 'none') return;
+            sortTableByHeader(header);
+            updateSortIcons(header);
         });
     });
 
-    function sortTableByColumn(table, columnIndex) {
+    function sortTableByHeader(clickedHeader) {
         const tbody = table.querySelector('tbody');
         const rowsArray = Array.from(tbody.querySelectorAll('tr'));
 
-        const isNumericColumn = showingInitial ? (columnIndex === 2 || columnIndex === 3) : (columnIndex === 1 || columnIndex === 2);
-        const isDateColumn = showingInitial ? (columnIndex === 5) : (columnIndex === 4);
+        // Map the clicked header to its index AMONG VISIBLE HEADERS — that
+        // matches the corresponding TD index in each row (rows have no cell
+        // for hidden columns).
+        const visibleHeaders = headers.filter(h => h.style.display !== 'none');
+        const visIdx = visibleHeaders.indexOf(clickedHeader);
+        if (visIdx < 0) return;
 
-        // Determine sort direction
-        sortDirection[columnIndex] = !sortDirection[columnIndex];
+        const name = headerText(clickedHeader);
+        const kind = headerKinds[name] || 'text';
+        sortDirection[name] = !sortDirection[name];
+        const asc = sortDirection[name];
 
         rowsArray.sort((a, b) => {
-            const aText = a.children[columnIndex].innerText.trim();
-            const bText = b.children[columnIndex].innerText.trim();
+            const aCell = a.children[visIdx];
+            const bCell = b.children[visIdx];
+            if (!aCell || !bCell) return 0;
 
-            if (isNumericColumn) {
-                const aNum = parseAbbreviatedNumber(aText);
-                const bNum = parseAbbreviatedNumber(bText);
-                return sortDirection[columnIndex] ? aNum - bNum : bNum - aNum;
-            } else if (isDateColumn) {
-
-                const aTimestamp = parseInt(a.children[columnIndex].getAttribute('data-timestamp'), 10);
-                const bTimestamp = parseInt(b.children[columnIndex].getAttribute('data-timestamp'), 10);
-
-                return sortDirection[columnIndex]
-                    ? aTimestamp - bTimestamp
-                    : bTimestamp - aTimestamp;
-            } else {
-                return sortDirection[columnIndex]
-                    ? aText.localeCompare(bText)
-                    : bText.localeCompare(aText);
+            if (kind === 'number') {
+                const aNum = parseAbbreviatedNumber(aCell.innerText.trim());
+                const bNum = parseAbbreviatedNumber(bCell.innerText.trim());
+                return asc ? aNum - bNum : bNum - aNum;
             }
+            if (kind === 'date') {
+                const aTs = parseInt(aCell.getAttribute('data-timestamp'), 10) || 0;
+                const bTs = parseInt(bCell.getAttribute('data-timestamp'), 10) || 0;
+                return asc ? aTs - bTs : bTs - aTs;
+            }
+            return asc
+                ? aCell.innerText.trim().localeCompare(bCell.innerText.trim())
+                : bCell.innerText.trim().localeCompare(aCell.innerText.trim());
         });
 
         rowsArray.forEach(row => tbody.appendChild(row));
     }
-    function updateSortIcons(activeIndex) {
-        headers.forEach((header, index) => {
-            header.querySelector('.sort-icon')?.remove(); // Remove any existing icons
 
-            if (index === activeIndex) {
-                const icon = document.createElement('span');
-                icon.className = 'sort-icon';
-                icon.style.marginLeft = '5px';
-                icon.style.position = 'absolute';
-                icon.textContent = sortDirection[index] ? '▲' : '▼';
-                header.appendChild(icon);
-            }
-        });
+    function updateSortIcons(activeHeader) {
+        headers.forEach(h => h.querySelector('.sort-icon')?.remove());
+        const icon = document.createElement('span');
+        icon.className = 'sort-icon';
+        icon.style.marginLeft = '5px';
+        icon.style.position = 'absolute';
+        icon.textContent = sortDirection[headerText(activeHeader)] ? '▲' : '▼';
+        activeHeader.appendChild(icon);
     }
+});
+
+// ----- Clickable Item / User cells --------------------------------------
+
+// Single delegated listener handles both Item and User clicks. Item-cell click
+// drills into the per-item chart view; User-cell click opens the user-offers
+// view that aggregates every offer from that user across all items.
+document.getElementById('detailsTable').querySelector('tbody').addEventListener('click', (e) => {
+    const itemCell = e.target.closest('td[data-item-symbol]');
+    if (itemCell) {
+        const item = items.find(i => i.symbol === itemCell.dataset.itemSymbol);
+        if (!item) return;
+        // Mirror the search-result-click flow: populate the search box so the
+        // user sees what was selected, then drive the same selectItem pipeline.
+        document.getElementById('searchInput').value = item.name;
+        document.getElementById('searchResults').style.display = 'none';
+        selectItem(item);
+        return;
+    }
+
+    const userCell = e.target.closest('td[data-user-id]');
+    if (userCell) {
+        displayUserOffers(userCell.dataset.userId, userCell.textContent.trim());
+    }
+});
+
+// ----- User filter ------------------------------------------------------
+
+function applyUserFilter() {
+    const tbody = document.getElementById('detailsTable').querySelector('tbody');
+    let hiddenCount = 0;
+    tbody.querySelectorAll('tr').forEach(row => {
+        const user = row.dataset.username ?? '';
+        const hide = hiddenUsers.has(user);
+        row.style.display = hide ? 'none' : '';
+        if (hide) hiddenCount++;
+    });
+
+    // Bottom-row badge (next to page numbers; only rendered in latest view).
+    const badge = document.getElementById('geHiddenCount');
+    document.getElementById('geHiddenCountValue').textContent = hiddenCount;
+    badge.style.visibility = hiddenCount > 0 ? '' : 'hidden';
+
+    // Button indicator — small dot to the left of "Hide users". Always visible:
+    // gray when no users are filtered, green when at least one is. Visible in
+    // both latest and per-item views.
+    const btnBadge = document.getElementById('geHideUsersCount');
+    btnBadge.classList.toggle('bg-success', hiddenCount > 0);
+    btnBadge.classList.toggle('bg-secondary', hiddenCount === 0);
+}
+
+// Takes the raw username array for the rows currently in the table (called by
+// both displayInitial and displayDetails). Dedupes, sorts, and re-renders the
+// dropdown contents while preserving the checked state from hiddenUsers.
+function rebuildUserFilterDropdown(usernames) {
+    const list = document.getElementById('geUserFilterList');
+    const empty = document.getElementById('geUserFilterEmpty');
+    list.innerHTML = '';
+
+    const usernamesInView = [...new Set(usernames)].sort((a, b) => a.localeCompare(b));
+
+    if (!usernamesInView.length) {
+        empty.style.display = '';
+        syncToggleAll();
+        return;
+    }
+    empty.style.display = 'none';
+
+    for (const name of usernamesInView) {
+        // Use a <label> as the wrapper so clicking anywhere in the row toggles
+        // the checkbox (labels associate with their nested input automatically).
+        const wrapper = document.createElement('label');
+        wrapper.className = 'd-flex align-items-center gap-2 py-1 mb-0 prevent-select';
+        wrapper.style.cursor = 'pointer';
+
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.className = 'form-check-input m-0 flex-shrink-0';
+        input.checked = hiddenUsers.has(name);
+
+        const text = document.createElement('span');
+        text.className = 'small';
+        text.textContent = name;
+
+        wrapper.appendChild(input);
+        wrapper.appendChild(text);
+
+        input.addEventListener('change', () => {
+            if (input.checked) hiddenUsers.add(name);
+            else hiddenUsers.delete(name);
+            syncToggleAll();
+            applyUserFilter();
+        });
+
+        list.appendChild(wrapper);
+    }
+    syncToggleAll();
+}
+
+function syncToggleAll() {
+    const toggleAll = document.getElementById('geUserFilterToggleAll');
+    const checkboxes = document.querySelectorAll('#geUserFilterList .form-check-input');
+    const total = checkboxes.length;
+    const checked = [...checkboxes].filter(c => c.checked).length;
+    toggleAll.checked = total > 0 && checked === total;
+    toggleAll.indeterminate = checked > 0 && checked < total;
+}
+
+document.getElementById('geUserFilterToggleAll').addEventListener('change', function () {
+    const newState = this.checked;
+    document.querySelectorAll('#geUserFilterList .form-check-input').forEach(cb => {
+        cb.checked = newState;
+        const name = cb.nextElementSibling.textContent;
+        if (newState) hiddenUsers.add(name);
+        else hiddenUsers.delete(name);
+    });
+    this.indeterminate = false;
+    applyUserFilter();
 });
 
 function parseAbbreviatedNumber(value) {

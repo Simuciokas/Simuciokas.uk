@@ -32,7 +32,7 @@ From the project root on Windows:
 4. **On the VM**, extract to a staging dir, rsync into the app dir (excluding the DB and user uploads), fix ownership, restart:
    ```bash
    mkdir -p /tmp/publish-staging && tar -xzf /tmp/publish.tar.gz -C /tmp/publish-staging
-   rsync -a --delete --exclude=app.db --exclude=uploads/ /tmp/publish-staging/ /var/www/app-dev/
+   rsync -a --delete --exclude=app.db --exclude=app.db-shm --exclude=app.db-wal --exclude=uploads/ /tmp/publish-staging/ /var/www/app-dev/
    chown -R simas:simas /var/www/app-dev
    systemctl restart kestrel-dev
    ```
@@ -41,7 +41,7 @@ From the project root on Windows:
    curl -sk -o /dev/null -w "%{http_code}\n" https://dev.simuciokas.uk/healthz
    ```
 
-The `--exclude=app.db --exclude=uploads/` are critical — `app.db` carries production-shaped suggestion + feedback data, and `uploads/` holds user-submitted attachments. Both are recoverable only from VM-side backups (which don't currently exist — known gap).
+The `--exclude=app.db*` and `--exclude=uploads/` are critical — `app.db` carries production-shaped suggestion + feedback data (plus its `-wal` + `-shm` sidecars from WAL mode), and `uploads/` holds user-submitted attachments. Both are now backed up via the daily snapshot script (see "Backups" below).
 
 ## Schema migrations on deploy
 
@@ -73,8 +73,13 @@ This means a fresh deploy against the real prod DB is safe — versioning catche
 
 The same env-var pattern works for any future secret (e.g., a real `ConnectionStrings__DefaultConnection`).
 
+## Backups
+
+A daily snapshot of every `app.db` under `/var/www/{app-dev,app}` runs at 03:00 via `/etc/cron.d/simuciokas-backup`, which invokes `/opt/simuciokas-backup.sh`. Each run uses `sqlite3 ... .backup` (consistent snapshot even with active writes), writes to `/var/backups/simuciokas/{app-dev,app}-YYYYMMDD-HHMMSS.db` with mode 0600, and prunes anything older than 14 days. Output goes to `/var/log/simuciokas-backup.log`.
+
+The script + cron entry are installed by `install-backup.sh` in the repo root — re-runnable. If you ever change retention or paths, edit the installer and re-run it; don't hand-edit the deployed files.
+
 ## What's still manual
 
 - No GitHub Actions deploy workflow yet. Tracked.
-- No daily `app.db` backup on the VM. Tracked.
 - No Cloudflared health-check config pointing at `/healthz`. Tracked.

@@ -33,6 +33,17 @@ for (let i = 0; i < radios.length; i++) {
     });
 }
 
+// Tabs whose primary action is typing into a single text field — focus that
+// input as soon as the tab is shown so the user can start typing immediately.
+// Keyed by page id, value is the input element id.
+const autoFocusInputs = {
+    Anagram: 'AnagramInput',
+    Cypher:  'CypherInput',
+    Beacon:  'BeaconInput',
+    Chest:   'ChestInput',
+    HotCold: 'HotColdMap',
+};
+
 function changePage(page) {
     if (currentPage == page)
         return;
@@ -47,6 +58,22 @@ function changePage(page) {
     if (cb) {
         firstShowCallbacks.delete(page);
         cb();
+    }
+
+    // Defer to rAF so the just-revealed tab is laid out before we focus —
+    // calling .focus() on an element whose ancestor was display:none milliseconds
+    // ago can otherwise no-op in some browsers. The synthesized .click() also
+    // triggers any click-driven dropdown the tab wires up (Anagram/Beacon/Chest
+    // typeaheads render their full candidate list against an empty query); on
+    // tabs without such a handler it's a harmless no-op.
+    const focusId = autoFocusInputs[page];
+    if (focusId) {
+        requestAnimationFrame(() => {
+            const el = document.getElementById(focusId);
+            if (!el) return;
+            el.focus();
+            el.click();
+        });
     }
 }
 

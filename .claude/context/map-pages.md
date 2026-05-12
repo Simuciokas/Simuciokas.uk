@@ -11,13 +11,16 @@ Two near-identical pages render a Minecraft-style tile map via [Overviewer](http
 Both pages set `Layout = null` (no site chrome), inline `<head>` markup, and a `<div id="mcmap">` body.
 
 The `<head>` scripts (all `defer`, all `asp-append-version="true"`):
-1. `jquery.min.js`
+1. `jquery.min.js` (3.7.1 — bumped from 1.11.3 which had CVEs; only `$.get` in `labels.js` actually uses jQuery)
 2. `leaflet.js`
 3. `overviewerConfig.js` — defines `overviewerConfig` global with tileset configs
 4. `overviewer.js` — defines `overviewer.util.initialize`, `injectMarkerScript`, etc.
 5. `baseMarkers.js` — calls `overviewer.util.injectMarkerScript('data/map/markersDB.js')` (and `markers.js`, `regions.js`)
 6. `labels.js`
 7. `MovingMarker.js`
+8. `init-map.js` (or `init-map-no-overlay.js` on the no-overlay page) — the per-page bootstrap, extracted out of inline `<script>` so the strict CSP (`script-src 'self'`) doesn't block it. See "Critical timing detail" below for what's inside.
+
+**Tile images load from `https://map.minescape.net/...`** — third-party host. The site CSP explicitly allows that origin under `img-src` (see `Helpers/SecurityHeaders.cs`). If you change the tile source, update the CSP and `Pages/Privacy.cshtml`'s third-party section.
 
 Static data files (markers, tiles) live under `wwwroot/databases/map/` and are mounted at `/Data/map/...` and `/Map/Data/map/...`. Case-insensitive on the live host. See `static-files.md`.
 
@@ -35,16 +38,16 @@ overviewer.util.injectMarkerScript('data/map/regions.js');
 
 Consequence: `overviewer.util.initialize()` MUST be called on `window.load`, not on `DOMContentLoaded`. If called earlier, the global `markers` / `markersDB` variables those scripts define aren't there yet, and `initialize()` silently skips the marker-rendering loop (`if (typeof markers !== 'undefined')`).
 
-```html
-<script>
-    window.addEventListener('load', () => overviewer.util.initialize());
-</script>
+That call lives in [`wwwroot/js/map/init-map.js`](../../wwwroot/js/map/init-map.js):
+
+```js
+window.addEventListener('load', () => overviewer.util.initialize());
 ```
+
+`MapNoOverlay/Index.cshtml` uses [`init-map-no-overlay.js`](../../wwwroot/js/map/init-map-no-overlay.js) instead, which additionally sets `overviewerConfig.map.hideOverlayControl = true` on `DOMContentLoaded` (so it runs once `overviewerConfig.js` has executed, but before `initialize()`).
 
 This was broken once already (changed to `DOMContentLoaded` during a refactor — markers vanished). Don't repeat it.
 
-`MapNoOverlay/Index.cshtml` additionally sets `overviewerConfig.map.hideOverlayControl = true` on `DOMContentLoaded` (so it runs once `overviewerConfig.js` has executed, but before `initialize()`).
+## Don't put this back inline
 
-## Don't replace `<body onload>` blindly
-
-The original code used `<body onload="overviewer.util.initialize()">` — which is equivalent to `window.addEventListener('load', ...)`. Both work. Don't change to `DOMContentLoaded`.
+The init scripts were inline `<script>` blocks at the bottom of `<body>` before CSP rolled out. The site-wide `script-src 'self'` directive blocks any inline script tag, so they're now external files referenced like every other script. If you move logic back into the cshtml inline, the map will silently stop initializing because the script gets blocked — but the page still renders so the bug is easy to miss locally with cached state.
