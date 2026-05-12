@@ -14,13 +14,16 @@
 </ul>
 
 <h2>How IP addresses are used</h2>
-<p>IP addresses are used only for rate-limiting (to prevent abuse) and deduplication (so the feedback prompt doesn't repeat). They are not shared with third parties for advertising. The site sits behind Cloudflare, which also processes the IP for DDoS protection per their <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener" target="_blank">privacy policy</a>.</p>
+<p>IP addresses are used only for rate-limiting (to prevent abuse, e.g. 5 suggestions per IP per hour) and deduplication (so the feedback prompt doesn't repeat). They are not shared with third parties for advertising. The site sits behind Cloudflare, which also processes the IP for DDoS protection per their <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener" target="_blank">privacy policy</a>.</p>
+
+<h2>Third-party services used from your browser</h2>
+<p>The Grand Exchange (GE) page of the Minescape tools fetches live market data directly from <code>api.gameslabs.net</code> (the GamesLabs Minescape API) when you open that tab. Your IP address is visible to that endpoint as a normal HTTP request. No other data about you is sent &mdash; the requests are read-only queries for public market data. If you never open the GE tab, no requests are made.</p>
 
 <h2>Retention</h2>
 <p>Submissions and feedback are kept for as long as they are useful for improving the site. Uploaded screenshots are stored on the server filesystem. There is no automated deletion; if you want a specific submission removed, contact me.</p>
 
-<h2>Cookies</h2>
-<p>The site uses one piece of <code>localStorage</code> to remember your theme preference (light/dark/auto). No tracking cookies are set by this site directly. Cloudflare may set its own cookies for security purposes.</p>
+<h2>Cookies and local storage</h2>
+<p>The site uses <code>localStorage</code> to remember your theme preference (light/dark/auto) and to remember whether you've already submitted feedback (so the prompt doesn't reappear for 90 days). No tracking cookies are set by this site directly. Cloudflare may set its own cookies for security purposes.</p>
 
 <h2>Contact</h2>
 <p>Open an issue at <a href="https://github.com/Simuciokas" rel="noopener" target="_blank">github.com/Simuciokas</a> or use the on-site suggestion form.</p>

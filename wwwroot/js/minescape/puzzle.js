@@ -8,7 +8,7 @@ const colors = {
 };
 
 
-const canvas = document.getElementById('canvas')
+const canvas = document.getElementById('PuzzleOffscreenCanvas')
 const ctx = canvas.getContext('2d')
 var solutionContext = null
 var solutionCanvas = null

@@ -3,7 +3,7 @@
 @{
     ViewData["Title"] = "Clue Helper";
 
-    <div class="continer-fluid">
+    <div class="container-fluid">
         <div class="w-100 bg-secondary-subtle border-secondary-subtle border border-top-0 rounded-bottom-4 d-flex mb-3" id="Navigation">
             <input class="navRadio" type="radio" id="rPuzzle" name="radios" value="Puzzle">
             <label class="navRadio prevent-select" for="rPuzzle">Puzzle Boxes</label><br />
@@ -37,8 +37,8 @@
 
         <p id="solution"></p>
 
-        <div id="PuzzleCanvas" style="display: none;">
-            <canvas id="canvas"></canvas>
+        <div id="PuzzleScratch" style="display: none;">
+            <canvas id="PuzzleOffscreenCanvas"></canvas>
 
             <canvas id="canvas0-0"></canvas>
             <canvas id="canvas0-1"></canvas>
@@ -84,7 +84,7 @@
 
     <div class="main" id="Light" style="display: none;">
         <div class="dropzone-wrapper" id="LightInputZone">
-            <canvas id="PuzzleCanvas" height="200"></canvas>
+            <canvas id="LightDropzoneCanvas" height="200"></canvas>
 
             <span class="dropzone-desc" id="LightDescription0">Step 1: Upload an inital view of the Light Puzzle</span>
             <span class="dropzone-tip" style="display:none;" id="LightTip0">Initial View</span>

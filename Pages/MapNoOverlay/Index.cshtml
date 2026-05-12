@@ -29,20 +29,9 @@
     <script defer src="~/js/map/baseMarkers.js" asp-append-version="true"></script>
     <script defer src="~/js/map/labels.js" asp-append-version="true"></script>
     <script defer src="~/js/map/MovingMarker.js" asp-append-version="true"></script>
+    <script defer src="~/js/map/init-map-no-overlay.js" asp-append-version="true"></script>
 </head>
 <body class="page-body">
     <div id="mcmap"></div>
-    <script>
-        // overviewerConfig must be set BEFORE initialize runs, but the marker DB
-        // scripts overviewer.js injects via baseMarkers.js only finish loading
-        // between DOMContentLoaded and window.load. So: set the option as soon
-        // as overviewerConfig.js has executed (defer scripts run before
-        // DOMContentLoaded), then defer initialize() to the load event so
-        // markers are actually available when the map renders.
-        document.addEventListener('DOMContentLoaded', () => {
-            overviewerConfig.map.hideOverlayControl = true;
-        });
-        window.addEventListener('load', () => overviewer.util.initialize());
-    </script>
 </body>
 </html>

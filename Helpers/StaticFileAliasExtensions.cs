@@ -38,6 +38,18 @@ namespace SimuciokasUK.Helpers
             {
                 ctx.Context.Response.Headers["Cache-Control"] = "public, max-age=3600";
             }
+
+            // The puzzle worker pulls in ndarray, which compiles tight inner loops
+            // via `new Function(code)`. The document CSP forbids `'unsafe-eval'` —
+            // serving the worker with its own permissive CSP lets it run without
+            // weakening the main page.
+            if (path.EndsWith("puzzle-solver.worker.js", StringComparison.Ordinal))
+            {
+                ctx.Context.Response.Headers["Content-Security-Policy"] =
+                    "default-src 'self'; " +
+                    "script-src 'self' 'unsafe-eval'; " +
+                    "connect-src 'self'";
+            }
         }
     }
 }

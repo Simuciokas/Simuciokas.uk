@@ -10,10 +10,12 @@ public sealed class TestApplicationFactory : WebApplicationFactory<Program>
         Path.GetTempPath(),
         $"simuciokas-tests-{Guid.NewGuid():N}.db");
 
+    public string ContentRoot { get; } = FindMainProjectRoot();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.UseContentRoot(FindMainProjectRoot());
+        builder.UseContentRoot(ContentRoot);
 
         builder.ConfigureAppConfiguration((_, config) =>
         {

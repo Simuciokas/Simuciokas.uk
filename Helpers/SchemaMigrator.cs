@@ -24,12 +24,24 @@ namespace SimuciokasUK.Helpers
                 );
             "),
             (2, "ALTER TABLE Suggestions ADD COLUMN AttachmentPaths TEXT;"),
+            (3, @"
+                CREATE INDEX IF NOT EXISTS IX_Suggestions_IP_Type_Created
+                    ON Suggestions(IPAddress, Type, Created);
+                CREATE INDEX IF NOT EXISTS IX_Feedback_IP_Created
+                    ON Feedback(IPAddress, Created);
+            "),
         };
 
         public static void Run(IDbConnection connection)
         {
             if (connection.State != ConnectionState.Open)
                 connection.Open();
+
+            // WAL lets readers (the per-page-load /api/feedback/needed query and
+            // the suggestion rate-limit count) proceed concurrently with writes.
+            // It's a persistent file-level setting — once set on the DB it
+            // sticks across connections, so running it here at boot is fine.
+            connection.Execute("PRAGMA journal_mode=WAL;");
 
             var schemaVersionExisted = connection.QueryFirstOrDefault<string>(
                 "SELECT name FROM sqlite_master WHERE type='table' AND name='SchemaVersion';") != null;
@@ -86,6 +98,10 @@ namespace SimuciokasUK.Helpers
                         "INSERT INTO SchemaVersion (Version, Applied) VALUES (2, @Applied);",
                         new { Applied = now });
             }
+
+            // v3 is `CREATE INDEX IF NOT EXISTS` — running it twice is a no-op,
+            // so no backfill is needed; the migration runner is safe to apply
+            // it on a legacy DB.
         }
     }
 }

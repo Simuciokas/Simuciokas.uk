@@ -164,8 +164,10 @@
                 }
             }
 
-            const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]')
-            const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl))
+            // getOrCreateInstance reuses the existing Tooltip if one is already
+            // attached to the element, so re-opening the modal doesn't leak.
+            document.querySelectorAll('[data-bs-toggle="tooltip"]')
+                .forEach(el => bootstrap.Tooltip.getOrCreateInstance(el));
 
             messageBox.classList.add('d-none')
             suggestionModal.show()
@@ -247,10 +249,32 @@ async function canvasToFile(canvas, filename, type = "image/png") {
     return new File([blob], filename, { type });
 }
 
+// Client-side cache of the "feedback prompt handled" decision so a returning
+// visitor doesn't hit /api/feedback/needed on every page load. The server keeps
+// its own per-IP window (RecentFeedbackWindowDays in FeedbackEndpoints); this
+// cache just spares the network round-trip when the same browser already
+// submitted or dismissed within the window.
+const FEEDBACK_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+
+function feedbackRecentlyHandled() {
+    const ts = localStorage.getItem('feedback-handled-at');
+    if (!ts) return false;
+    return Date.now() - parseInt(ts, 10) < FEEDBACK_TTL_MS;
+}
+
+function markFeedbackHandled() {
+    localStorage.setItem('feedback-handled-at', String(Date.now()));
+}
+
 async function showFeedbackPopup() {
+    if (feedbackRecentlyHandled()) return;
+
     // Check if feedback is needed
     const check = await fetch('/api/feedback/needed').then(r => r.json());
-    if (!check.feedbackNeeded) return;
+    if (!check.feedbackNeeded) {
+        markFeedbackHandled();
+        return;
+    }
 
     // Create toast container if not exists
     let container = document.getElementById('feedback-toast-container');
@@ -305,13 +329,15 @@ async function showFeedbackPopup() {
         }
 
         await sendFeedback(rating, notes);
+        markFeedbackHandled();
         closeToast();
     };
 
-    // ✅ Handle close button click -> submit rating 0
-    toast.querySelector('#feedback-close').onclick = async () => {
-        const notes = toast.querySelector('#feedback-notes').value || "";
-        await sendFeedback(0, notes);
+    // Close-button = dismiss. No server call (rating 0 is rejected by the
+    // endpoint's 1-10 bounds), but we record the decision locally so the
+    // prompt doesn't re-appear next page load.
+    toast.querySelector('#feedback-close').onclick = () => {
+        markFeedbackHandled();
         closeToast();
     };
 

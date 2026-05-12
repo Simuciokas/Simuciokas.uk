@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Microsoft.Data.Sqlite;
 using Xunit;
 
 namespace SimuciokasUK.Tests;
@@ -113,6 +114,53 @@ public sealed class SuggestionEndpointsTests : IClassFixture<TestApplicationFact
         var response = await client.PostAsync("/api/v2/suggestion/oTher", FormWith("hello"));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ValidSuggestion_WithImageAttachment_PersistsPathAndFile()
+    {
+        var client = ClientForIp("198.51.100.10");
+
+        // Arbitrary bytes — the server doesn't validate magic. We just verify the
+        // exact bytes round-trip through the multipart envelope onto disk.
+        var imageBytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0xDE, 0xAD, 0xBE, 0xEF };
+
+        var response = await client.PostAsync(
+            "/api/v2/suggestion/Map",
+            FormWith("with image", ("roundtrip.png", imageBytes, "image/png")));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        // Inspect the test DB directly — AttachmentPaths is comma-joined relative URLs.
+        string? attachmentPaths;
+        using (var conn = new SqliteConnection($"Data Source={_factory.DbPath}"))
+        {
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT AttachmentPaths FROM Suggestions WHERE IPAddress = @ip ORDER BY Id DESC LIMIT 1;";
+            cmd.Parameters.AddWithValue("@ip", "198.51.100.10");
+            attachmentPaths = cmd.ExecuteScalar() as string;
+        }
+
+        Assert.False(string.IsNullOrEmpty(attachmentPaths));
+        Assert.StartsWith("/uploads/", attachmentPaths);
+        Assert.EndsWith("_roundtrip.png", attachmentPaths);
+
+        // Resolve to physical path and verify the bytes match what we sent.
+        var relative = attachmentPaths!["/uploads/".Length..];
+        var physicalPath = Path.Combine(_factory.ContentRoot, "uploads", relative);
+        Assert.True(File.Exists(physicalPath), $"Expected uploaded file at {physicalPath}");
+
+        try
+        {
+            var actualBytes = await File.ReadAllBytesAsync(physicalPath);
+            Assert.Equal(imageBytes, actualBytes);
+        }
+        finally
+        {
+            // Don't leave files in the project's uploads/ directory between runs.
+            try { File.Delete(physicalPath); } catch { /* best effort */ }
+        }
     }
 
     private sealed record MessageResponse(string message);

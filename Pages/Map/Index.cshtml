@@ -29,16 +29,9 @@
     <script defer src="~/js/map/baseMarkers.js" asp-append-version="true"></script>
     <script defer src="~/js/map/labels.js" asp-append-version="true"></script>
     <script defer src="~/js/map/MovingMarker.js" asp-append-version="true"></script>
+    <script defer src="~/js/map/init-map.js" asp-append-version="true"></script>
 </head>
 <body class="page-body">
     <div id="mcmap"></div>
-    <script>
-        // overviewer.js's baseMarkers.js dynamically injects marker DB scripts
-        // (markersDB.js, markers.js, regions.js) at module load. Those injected
-        // <script> tags load between DOMContentLoaded and window.load — so we
-        // have to wait for `load` here, otherwise initialize() runs before
-        // marker data is available and no pins appear on the map.
-        window.addEventListener('load', () => overviewer.util.initialize());
-    </script>
 </body>
 </html>

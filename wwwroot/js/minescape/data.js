@@ -49,7 +49,7 @@ const showLoadWarning = (failedKeys) => {
         banner.textContent =
             `Some lookup data failed to load (${failedKeys.join(', ')}). ` +
             `Search results for those features will be empty. Try refreshing.`;
-        const target = document.querySelector('.continer-fluid') || document.body;
+        const target = document.querySelector('.container-fluid') || document.body;
         target.prepend(banner);
     });
 };

@@ -2,6 +2,30 @@ namespace SimuciokasUK.Helpers
 {
     public static class SecurityHeaders
     {
+        // Defense-in-depth CSP for the whole site. Notes on the directives:
+        //  * 'unsafe-inline' on style-src — Bootstrap toggles inline style
+        //    attributes (modal display, navbar collapse) and our own JS sets
+        //    element.style.X dynamically. A nonce-based tightening would be
+        //    invasive; leave 'unsafe-inline' for now.
+        //  * connect-src includes api.gameslabs.net — the GE solver hits it
+        //    directly from the browser. No proxy.
+        //  * worker-src includes blob: — esbuild emits the puzzle solver as a
+        //    file at /dist/puzzle-solver.worker.js, but Bootstrap/other libs
+        //    may use blob: workers internally.
+        //  * frame-src 'self' — MapNoOverlay iframes inside the solvers.
+        private const string ContentSecurityPolicy =
+            "default-src 'self'; " +
+            "script-src 'self'; " +
+            "style-src 'self' 'unsafe-inline'; " +
+            "img-src 'self' data: blob:; " +
+            "font-src 'self'; " +
+            "connect-src 'self' https://api.gameslabs.net; " +
+            "frame-src 'self'; " +
+            "worker-src 'self' blob:; " +
+            "object-src 'none'; " +
+            "base-uri 'self'; " +
+            "form-action 'self'";
+
         public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app)
         {
             return app.Use(async (context, next) =>
@@ -19,6 +43,9 @@ namespace SimuciokasUK.Helpers
 
                 if (!headers.ContainsKey("Permissions-Policy"))
                     headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()";
+
+                if (!headers.ContainsKey("Content-Security-Policy"))
+                    headers["Content-Security-Policy"] = ContentSecurityPolicy;
 
                 await next();
             });

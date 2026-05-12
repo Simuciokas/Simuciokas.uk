@@ -8,6 +8,7 @@ namespace SimuciokasUK.Helpers
         private const int MinRating = 1;
         private const int MaxRating = 10;
         private const int MaxNotesLength = 5000;
+        private const int RecentFeedbackWindowDays = 90;
 
         public static IEndpointRouteBuilder MapFeedbackEndpoints(this IEndpointRouteBuilder app)
         {
@@ -36,7 +37,7 @@ namespace SimuciokasUK.Helpers
                 var ip = ClientIp.Resolve(http);
                 var recentFeedback = repo.Get(ip);
 
-                if (recentFeedback != null && recentFeedback.Created > DateTime.UtcNow.AddDays(-30))
+                if (recentFeedback != null && recentFeedback.Created > DateTime.UtcNow.AddDays(-RecentFeedbackWindowDays))
                     return Results.Ok(new { message = "Feedback already submitted recently." });
 
                 feedback.IPAddress = ip;
@@ -55,7 +56,7 @@ namespace SimuciokasUK.Helpers
                 return Results.Ok(new
                 {
                     feedbackNeeded = recentFeedback == null ||
-                                     recentFeedback.Created <= DateTime.UtcNow.AddDays(-30)
+                                     recentFeedback.Created <= DateTime.UtcNow.AddDays(-RecentFeedbackWindowDays)
                 });
             })
             .WithName("FeedbackNeeded");
