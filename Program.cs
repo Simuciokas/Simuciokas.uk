@@ -44,6 +44,11 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+// Route non-2xx responses (404 in particular) through the Error razor page,
+// preserving the original status code. The page reads `{code}` from the URL
+// segment to swap copy between "not found" and the generic error message.
+app.UseStatusCodePagesWithReExecute("/Error/{0}");
+
 // TLS terminates at nginx/cloudflared upstream; Kestrel listens HTTP only, so
 // app.UseHttpsRedirection() would just log "Failed to determine the https port".
 app.UseSecurityHeaders();

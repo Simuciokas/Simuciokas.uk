@@ -27,6 +27,10 @@ namespace SimuciokasUK.Helpers
             "object-src 'none'; " +
             "base-uri 'self'; " +
             "form-action 'self'; " +
+            // Auto-rewrite http:// asset URLs to https:// so a stray hardcoded
+            // http resource can't trigger a mixed-content block on the live
+            // site (which is HTTPS-only via Cloudflare anyway).
+            "upgrade-insecure-requests; " +
             "report-uri " + CspReportPath;
 
         public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app)

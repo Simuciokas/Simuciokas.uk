@@ -186,7 +186,20 @@
                 return;
             }
 
-            note = noteID ? `${note}\n\nID: ${noteID}` : note;
+            // Server caps Note at SUGGESTION_NOTE_MAX chars (matches the textarea
+            // maxlength). If the auto-captured noteID won't fit alongside the
+            // user's text, trim the user's text — keep the ID intact so the
+            // suggestion stays linkable to its context.
+            const SUGGESTION_NOTE_MAX = 5000;
+            if (noteID) {
+                const suffix = `\n\nID: ${noteID}`;
+                const room = SUGGESTION_NOTE_MAX - suffix.length;
+                if (note.length > room) note = note.slice(0, Math.max(0, room));
+                note = note + suffix;
+            }
+            if (note.length > SUGGESTION_NOTE_MAX) {
+                note = note.slice(0, SUGGESTION_NOTE_MAX);
+            }
 
             submitButton.disabled = true;
             submitButton.textContent = "Submitting...";
@@ -233,16 +246,6 @@
         }
     })
 })()
-
-function isCanvasBlank(canvas) {
-    const context = canvas.getContext('2d');
-    const pixelBuffer = new Uint32Array(
-        context.getImageData(0, 0, canvas.width, canvas.height).data.buffer
-    );
-
-    // Check if every pixel is fully transparent (0)
-    return !pixelBuffer.some(color => color !== 0);
-}
 
 async function canvasToFile(canvas, filename, type = "image/png") {
     const blob = await new Promise(resolve => canvas.toBlob(resolve, type));

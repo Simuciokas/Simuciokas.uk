@@ -1,4 +1,11 @@
-﻿.textInput {
+﻿/*
+ * Razor CSS isolation. Selectors here are auto-scoped to elements rendered by
+ * Index.cshtml at build time (an attribute like [b-XXXXXXX] gets appended).
+ * JS-built DOM (table rows in ge.js, hotcold cards, map cards, the user-filter
+ * dropdown) doesn't carry that attribute and therefore won't match anything in
+ * this file. Put rules for dynamically-injected elements in wwwroot/css/site.css.
+ */
+.textInput {
     width: 300px;
     padding: 10px 14px;
     border: 1px solid var(--bs-secondary);

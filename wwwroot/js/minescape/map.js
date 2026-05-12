@@ -1,59 +1,86 @@
-import database from './data.js'
-import { renderMapIframe } from './_solution.js'
-
-var suggestions = []
+import database from './data.js';
+import { renderMapIframe } from './_solution.js';
 
 Startup();
 
 async function Startup() {
+    document.getElementById('rBeginnerM').checked = true;
+    Reset();
+}
 
-    document.getElementById('rBeginnerM').checked = true
+// Build one card via DOM APIs. The image src and alt are set via the `img`
+// element setters (URL-handled by the browser), and tip/location strings
+// go through textContent — so map.json data can't inject markup even if a
+// future entry contains special characters.
+function createMapCard(item, index) {
+    const label = document.createElement('label');
 
-    Reset()
+    const radio = document.createElement('input');
+    radio.className = 'mapRadio d-none';
+    radio.type = 'radio';
+    radio.name = 'mapSelector';
+
+    const card = document.createElement('div');
+    card.className = 'card mb-3';
+    card.style.cssText = 'width: 350px; height: 160px;';
+
+    const row = document.createElement('div');
+    row.className = 'row g-0';
+
+    const imgCol = document.createElement('div');
+    imgCol.className = 'col-md-4';
+
+    const img = document.createElement('img');
+    img.src = `/MapImages/${item.name}.webp`;
+    img.alt = item.name + '.webp';
+    img.className = 'img-fluid rounded-start';
+    img.width = 166;
+    img.height = 166;
+    imgCol.appendChild(img);
+
+    const textCol = document.createElement('div');
+    textCol.className = 'col-md-8';
+
+    const body = document.createElement('div');
+    body.className = 'card-body';
+
+    const text = document.createElement('p');
+    text.className = 'card-text';
+    text.append(document.createTextNode(item.tip + ' '));
+
+    const locationSpan = document.createElement('span');
+    locationSpan.id = `map${index + 1}`;
+    locationSpan.textContent = item.location;
+    text.appendChild(locationSpan);
+
+    body.appendChild(text);
+    textCol.appendChild(body);
+
+    row.append(imgCol, textCol);
+    card.appendChild(row);
+    label.append(radio, card);
+    return label;
 }
 
 function Reset() {
+    document.getElementById('solution-map-map').replaceChildren();
+    const tier = document.querySelector('#Map input.btn-check:checked').value.toLowerCase();
+    const data = database.maps.filter(x => x.id === tier);
 
-    suggestions = []
+    const solutionDiv = document.getElementById('solution-map');
+    solutionDiv.replaceChildren(...data.map(createMapCard));
 
-    document.getElementById("solution-map-map").innerHTML = ""
-    const tier = document.querySelector('#Map input.btn-check:checked').value.toLowerCase()
-    const data = database.maps.filter(x => { return x.id == tier })
-    let solutionDiv = document.getElementById("solution-map")
-    solutionDiv.innerHTML = ""
-    data.forEach(function (item, ind) {
-        solutionDiv.innerHTML += `
-            <label>
-                <input class="mapRadio d-none" type="radio" name="mapSelector"/>
-                <div class="card mb-3" style="width: 350px; height: 160px;">
-                    <div class="row g-0">
-                        <div class="col-md-4">
-                            <img src="/MapImages/${item.name}.webp" class="img-fluid rounded-start" alt="${item.name}.webp" width="166" height="166"/>
-                        </div>
-                        <div class="col-md-8">
-                            <div class="card-body">
-                                <p class="card-text">${item.tip} <span id="map${ind + 1}">${item.location}</span></p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </label>
-            `
+    document.querySelectorAll('input.mapRadio').forEach((radio, ind) => {
+        radio.addEventListener('change', () => {
+            document.querySelectorAll('#solution-map div.card')
+                .forEach(c => c.classList.remove('border-primary'));
+            radio.nextElementSibling.classList.add('border-primary');
+            const locationText = document.getElementById(`map${ind + 1}`).textContent;
+            renderMapIframe('solution-map-map', locationText);
+        });
     });
-    //<a id="solution-map-url-${ind + 1}" href="${GetMapURL(item.location)}" target="_blank">${item.location}</a>
-
-    document.querySelectorAll("input.mapRadio").forEach(function(x, ind) {
-        x.addEventListener('change', function (e) {
-            document.querySelectorAll("#solution-map div.card").forEach(y => y.classList.remove("border-primary"))
-            x.nextElementSibling.classList.add("border-primary")
-            renderMapIframe("solution-map-map", document.querySelector(`#map${ind + 1}`).innerText)
-        })
-    })
 }
 
-document.querySelectorAll("#Map input.btn-check").forEach(x => {
-    x.addEventListener('change', function (e) {
-        Reset()
-    })
-})
-
+document.querySelectorAll('#Map input.btn-check').forEach(radio => {
+    radio.addEventListener('change', Reset);
+});

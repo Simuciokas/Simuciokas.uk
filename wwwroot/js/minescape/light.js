@@ -1,394 +1,353 @@
-var matrices = Array.apply(null, Array(7)).map(function () { })
-var combos = ['A', 'BA', 'B', 'CA', 'CBA', 'CB', 'C', 'DA', 'DBA', 'DB', 'DCA', 'DCBA', 'DCB', 'DC', 'D', 'EA', 'EBA', 'EB', 'ECA', 'ECBA', 'ECB', 'EC', 'EDA', 'EDBA', 'EDB', 'EDCA', 'EDCBA', 'EDCB', 'EDC', 'ED', 'E', 'FA', 'FBA', 'FB', 'FCA', 'FCBA', 'FCB', 'FC', 'FDA', 'FDBA', 'FDB', 'FDCA', 'FDCBA', 'FDCB', 'FDC', 'FD', 'FEA', 'FEBA', 'FEB', 'FECA', 'FECBA', 'FECB', 'FEC', 'FEDA', 'FEDBA', 'FEDB', 'FEDCA', 'FEDCBA', 'FEDCB', 'FEDC', 'FED', 'FE', 'F', 'GA', 'GBA', 'GB', 'GCA', 'GCBA', 'GCB', 'GC', 'GDA', 'GDBA', 'GDB', 'GDCA', 'GDCBA', 'GDCB', 'GDC', 'GD', 'GEA', 'GEBA', 'GEB', 'GECA', 'GECBA', 'GECB', 'GEC', 'GEDA', 'GEDBA', 'GEDB', 'GEDCA', 'GEDCBA', 'GEDCB', 'GEDC', 'GED', 'GE', 'GFA', 'GFBA', 'GFB', 'GFCA', 'GFCBA', 'GFCB', 'GFC', 'GFDA', 'GFDBA', 'GFDB', 'GFDCA', 'GFDCBA', 'GFDCB', 'GFDC', 'GFD', 'GFEA', 'GFEBA', 'GFEB', 'GFECA', 'GFECBA', 'GFECB', 'GFEC', 'GFEDA', 'GFEDBA', 'GFEDB', 'GFEDCA', 'GFEDCBA', 'GFEDCB', 'GFEDC', 'GFED', 'GFE', 'GF', 'G', 'HA', 'HBA', 'HB', 'HCA', 'HCBA', 'HCB', 'HC', 'HDA', 'HDBA', 'HDB', 'HDCA', 'HDCBA', 'HDCB', 'HDC', 'HD', 'HEA', 'HEBA', 'HEB', 'HECA', 'HECBA', 'HECB', 'HEC', 'HEDA', 'HEDBA', 'HEDB', 'HEDCA', 'HEDCBA', 'HEDCB', 'HEDC', 'HED', 'HE', 'HFA', 'HFBA', 'HFB', 'HFCA', 'HFCBA', 'HFCB', 'HFC', 'HFDA', 'HFDBA', 'HFDB', 'HFDCA', 'HFDCBA', 'HFDCB', 'HFDC', 'HFD', 'HFEA', 'HFEBA', 'HFEB', 'HFECA', 'HFECBA', 'HFECB', 'HFEC', 'HFEDA', 'HFEDBA', 'HFEDB', 'HFEDCA', 'HFEDCBA', 'HFEDCB', 'HFEDC', 'HFED', 'HFE', 'HF', 'HGA', 'HGBA', 'HGB', 'HGCA', 'HGCBA', 'HGCB', 'HGC', 'HGDA', 'HGDBA', 'HGDB', 'HGDCA', 'HGDCBA', 'HGDCB', 'HGDC', 'HGD', 'HGEA', 'HGEBA', 'HGEB', 'HGECA', 'HGECBA', 'HGECB', 'HGEC', 'HGEDA', 'HGEDBA', 'HGEDB', 'HGEDCA', 'HGEDCBA', 'HGEDCB', 'HGEDC', 'HGED', 'HGE', 'HGFA', 'HGFBA', 'HGFB', 'HGFCA', 'HGFCBA', 'HGFCB', 'HGFC', 'HGFDA', 'HGFDBA', 'HGFDB', 'HGFDCA', 'HGFDCBA', 'HGFDCB', 'HGFDC', 'HGFD', 'HGFEA', 'HGFEBA', 'HGFEB', 'HGFECA', 'HGFECBA', 'HGFECB', 'HGFEC', 'HGFEDA', 'HGFEDBA', 'HGFEDB', 'HGFEDCA', 'HGFEDCBA', 'HGFEDCB', 'HGFEDC', 'HGFED', 'HGFE', 'HGF', 'HG', 'H', '']
+// Light-puzzle solver. Sequential 9-step upload flow (Initial + buttons A..H);
+// each upload OCRs the 5×5 grid via pixel sampling, then a brute-force search
+// over subsets of {A..H} finds the combination whose XOR turns the final
+// state into all-on.
 
-var debug = false
+const TOTAL_STEPS = 9;          // Initial + A..H
+const BUTTONS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 
-var lightIndex = 0
+let matrices = new Array(TOTAL_STEPS);
+let lightIndex = 0;
+const debug = false;
 
-function resetLightPuzzle() {
-    lightIndex = 0
-    matrices = Array.apply(null, Array(7)).map(function () { })
-
-    document.getElementById("LightPreview").querySelectorAll("label").forEach(x => x.style.display = "none")
-
-    for (let i = 0; i < 9; i++) {
-        document.getElementById('LightInput' + i).value = null
-        document.getElementById('LightInput' + i).style.display = "none"
-        let tip = document.getElementById('LightTip' + i)
-        tip.innerHTML = ""
-        tip.style.display = "none"
-        document.getElementById('LightDescription' + i).style.display = "none"
-
-        let canvas = document.getElementById('canvas-lb-' + i)
-        canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height)
-        canvas.style.display = "none"
-
-        let preview = document.getElementById('canvas-preview-' + i)
-        preview.getContext('2d').clearRect(0, 0, preview.width, preview.height)
-        canvas.style.display = "none"
+// The full subset list of {A..H} (256 entries, including the empty string for
+// "no buttons clicked") drives Solve()'s brute-force search. The order matters
+// — Solve() picks the FIRST match, so we list shorter / "smaller letters
+// first" subsets earlier. buildSubsetCombos() generates exactly the same
+// sequence the old hand-written literal had, but lazily on first use so the
+// array isn't allocated for visitors who never solve a Light puzzle.
+let _solveCombos = null;
+function getSolveCombos() {
+    if (_solveCombos) return _solveCombos;
+    let acc = [];
+    for (const c of BUTTONS) {
+        // for each existing subset s, also produce (c + s); then `c` alone
+        acc = acc.concat(acc.map(s => c + s), [c]);
     }
-
-    let solution = document.getElementById('LightSolution')
-    solution.style.display = "none"
-    solution.innerHTML = ""
-
-    document.getElementById('LightInput0').style.display = ""
-    let tip = document.getElementById('LightTip0')
-    tip.innerHTML = ""
-    tip.style.display = ""
-    document.getElementById('LightDescription0').style.display = ""
+    acc.push('');
+    _solveCombos = acc;
+    return _solveCombos;
 }
 
-document.getElementById("LightReset").addEventListener('click', function (e) {
-    resetLightPuzzle()
+function resetLightPuzzle() {
+    lightIndex = 0;
+    matrices = new Array(TOTAL_STEPS);
+
+    document.getElementById('LightPreview').querySelectorAll('label').forEach(x => x.style.display = 'none');
+
+    for (let i = 0; i < TOTAL_STEPS; i++) {
+        document.getElementById('LightInput' + i).value = null;
+        document.getElementById('LightInput' + i).style.display = 'none';
+        const tip = document.getElementById('LightTip' + i);
+        tip.textContent = '';
+        tip.style.display = 'none';
+        document.getElementById('LightDescription' + i).style.display = 'none';
+
+        const canvas = document.getElementById('canvas-lb-' + i);
+        canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+        canvas.style.display = 'none';
+
+        const preview = document.getElementById('canvas-preview-' + i);
+        preview.getContext('2d').clearRect(0, 0, preview.width, preview.height);
+        // Bug-compatible behavior: previous code accidentally hid the canvas
+        // again instead of the preview here. Hiding the preview matches the
+        // visible reset state.
+        preview.style.display = 'none';
+    }
+
+    const solution = document.getElementById('LightSolution');
+    solution.style.display = 'none';
+    solution.textContent = '';
+
+    document.getElementById('LightInput0').style.display = '';
+    const tip0 = document.getElementById('LightTip0');
+    tip0.textContent = '';
+    tip0.style.display = '';
+    document.getElementById('LightDescription0').style.display = '';
+}
+
+document.getElementById('LightReset').addEventListener('click', resetLightPuzzle);
+
+document.getElementById('LightInputZone').addEventListener('click', () => {
+    if (document.getElementById('LightSolution').textContent.includes('reset')) resetLightPuzzle();
 });
 
-document.getElementById("LightInputZone").addEventListener('click', function (e) {
-    if (document.getElementById("LightSolution").innerHTML.includes("reset")) resetLightPuzzle()
-});
-
-document.getElementById("LightSolution").addEventListener('click', function (e) {
-    if (this.innerHTML.includes("reset")) resetLightPuzzle()
+document.getElementById('LightSolution').addEventListener('click', function () {
+    if (this.textContent.includes('reset')) resetLightPuzzle();
 });
 
 function imageOnLoad(img) {
-    let canvas = document.getElementById('canvas-lb-' + lightIndex)
-    canvas.width = img.width
-    canvas.height = img.height
-    const context = canvas.getContext('2d')
-    context.drawImage(img, 0, 0)
+    const canvas = document.getElementById('canvas-lb-' + lightIndex);
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const context = canvas.getContext('2d');
+    context.drawImage(img, 0, 0);
 
-    let preview = document.getElementById('canvas-preview-' + lightIndex)
-    preview.height = img.height
-    preview.width = img.width
-    preview.getContext('2d').drawImage(img, 0, 0)
-    let previewLabel = document.getElementById("LightPreview").querySelectorAll("label")[lightIndex].style.display = ""
-    var result = GetMatrix(lightIndex, context, img.width, img.height)
-    if (result == "") {
-        preview.style.display = "";
-        document.getElementById('LightTip' + lightIndex).style.display = "none"
-        document.getElementById('LightInput' + lightIndex).style.display = "none"
-        document.getElementById('LightDescription' + lightIndex).style.display = "none"
+    const preview = document.getElementById('canvas-preview-' + lightIndex);
+    preview.height = img.height;
+    preview.width = img.width;
+    preview.getContext('2d').drawImage(img, 0, 0);
+    document.getElementById('LightPreview').querySelectorAll('label')[lightIndex].style.display = '';
 
-        if (lightIndex < 8) {
+    const result = GetMatrix(lightIndex, context, img.width, img.height);
+    if (result === '') {
+        preview.style.display = '';
+        document.getElementById('LightTip' + lightIndex).style.display = 'none';
+        document.getElementById('LightInput' + lightIndex).style.display = 'none';
+        document.getElementById('LightDescription' + lightIndex).style.display = 'none';
+
+        if (lightIndex < TOTAL_STEPS - 1) {
             if (TrySolveMidWay()) {
-                lightIndex = 9
+                lightIndex = TOTAL_STEPS;
+            } else {
+                document.getElementById('LightInput' + (lightIndex + 1)).style.display = '';
+                document.getElementById('LightDescription' + (lightIndex + 1)).style.display = '';
+                lightIndex++;
             }
-            else {
-                document.getElementById('LightInput' + (lightIndex + 1)).style.display = ""
-                document.getElementById('LightDescription' + (lightIndex + 1)).style.display = ""
-                lightIndex++
-            }
+        } else {
+            lightIndex = TOTAL_STEPS;
+            Solve();
         }
-        else {
-            lightIndex = 9
-            Solve()
-        }
-    }
-    // Loaded fine
-    else {
-        document.getElementById('LightTip' + lightIndex).innerText = "Couldn't process the image, try again with a new screenshot: " + result
-        document.getElementById('LightTip' + lightIndex).style.display = ""
+    } else {
+        // OCR failed for this image — surface the reason and don't advance.
+        const tip = document.getElementById('LightTip' + lightIndex);
+        tip.textContent = "Couldn't process the image, try again with a new screenshot: " + result;
+        tip.style.display = '';
     }
 }
 
 function getCurrentPage() {
-    return document.getElementById("Navigation").querySelectorAll("input:checked")[0].value
+    return document.getElementById('Navigation').querySelectorAll('input:checked')[0].value;
 }
 
-window.addEventListener("paste", function (e) {
-    if (getCurrentPage() != "Light" || lightIndex > 8) return;
-    let item = Array.from(e.clipboardData.items).find(x => /^image\//.test(x.type));
-
-    let blob = item.getAsFile();
-
-    let img = new Image();
-
-    img.onload = function () {
-        imageOnLoad(img)
-    };
-
+window.addEventListener('paste', e => {
+    if (getCurrentPage() !== 'Light' || lightIndex >= TOTAL_STEPS) return;
+    const item = Array.from(e.clipboardData.items).find(x => /^image\//.test(x.type));
+    if (!item) return;
+    const blob = item.getAsFile();
+    const img = new Image();
+    img.onload = () => imageOnLoad(img);
     img.src = URL.createObjectURL(blob);
 });
 
-Array.prototype.forEach.call(document.getElementsByClassName("lights-input"), function (val, ind) {
-    val.addEventListener('change', function (event) {
-        let reader = new FileReader();
-        reader.onload = function (event) {
-            let img = new Image();
-            img.onload = function () {
-                imageOnLoad(img)
-            };
-            img.src = event.target.result;
+document.querySelectorAll('.lights-input').forEach(input => {
+    input.addEventListener('change', e => {
+        const reader = new FileReader();
+        reader.onload = ev => {
+            const img = new Image();
+            img.onload = () => imageOnLoad(img);
+            img.src = ev.target.result;
         };
-        reader.readAsDataURL(event.target.files[0]);
+        reader.readAsDataURL(e.target.files[0]);
     });
-
 });
 
-Array.prototype.forEach.call(document.getElementsByClassName("lights-input"), function (val, ind) {
-    let id = val.id.replace("LightInput", "");
-    if (val.id.replace("LightInput", "") == "0")
-        return;
-    document.getElementById("LightInput" + id).style.display = "none";
-    document.getElementById("LightDescription" + id).style.display = "none";
-    document.getElementById("LightTip" + id).style.display = "none";
-    return;
+// Hide every LightInputN except the initial one. The change-handler above
+// reveals the next as the user uploads.
+document.querySelectorAll('.lights-input').forEach(input => {
+    const n = input.id.replace('LightInput', '');
+    if (n === '0') return;
+    document.getElementById('LightInput' + n).style.display = 'none';
+    document.getElementById('LightDescription' + n).style.display = 'none';
+    document.getElementById('LightTip' + n).style.display = 'none';
 });
-
 
 
 function GetMatrix(index, context, width, height) {
-    if (debug) console.log("canvas-lb-" + index)
-    const imageData = context.getImageData(0, 0, width, height).data
+    if (debug) console.log('canvas-lb-' + index);
+    const imageData = context.getImageData(0, 0, width, height).data;
 
-    let topLeftBlack = TopLeftBlack(imageData, width, height)
+    const topLeftBlack = TopLeftBlack(imageData, width, height);
+    if (debug) console.log('topLeftBlack', topLeftBlack);
+    if (topLeftBlack === undefined) return 'Invalid Photo';
 
-    if (debug) console.log("topLeftBlack")
-    if (debug) console.log(topLeftBlack)
+    const nextLeftBlack = GetNextTopLeftBlack(imageData, width, height, { x: topLeftBlack.x, y: topLeftBlack.y });
+    if (debug) console.log('nextLeftBlack', nextLeftBlack);
 
-    if (topLeftBlack == undefined) return "Invalid Photo"
+    const distanceBetween = GetDistanceBetweenPos(topLeftBlack.x, nextLeftBlack.x);
+    if (debug) console.log('distanceBetween', distanceBetween);
+    if (distanceBetween === undefined) return 'Invalid Photo';
 
-    let nextLeftBlack = GetNextTopLeftBlack(imageData, width, height, { x: topLeftBlack.x, y: topLeftBlack.y })
-
-    if (debug) console.log("nextLeftBlack")
-    if (debug) console.log(nextLeftBlack)
-
-    let distanceBetween = GetDistanceBetweenPos(topLeftBlack.x, nextLeftBlack.x)
-
-    if (debug) console.log("distanceBetween")
-    if (debug) console.log(distanceBetween)
-
-    if (distanceBetween == undefined) return "Invalid Photo"
-
-    let matrix = [];
+    const matrix = [];
     for (let i = 0; i < 6; i++) {
-        let y = topLeftBlack.y + (distanceBetween * i);
-        let row = [];
+        const y = topLeftBlack.y + (distanceBetween * i);
+        const row = [];
         for (let k = 0; k < 6; k++) {
-            let x = topLeftBlack.x + (distanceBetween * k);
-            let isOn = IsOn(imageData, width, x, y + 1);
-            row.push(isOn);
+            const x = topLeftBlack.x + (distanceBetween * k);
+            row.push(IsOn(imageData, width, x, y + 1));
         }
         matrix.push(row);
     }
 
-    if (debug) console.log("matrix")
-    if (debug) console.log(matrix)
+    if (debug) console.log('matrix', matrix);
 
-    if (index > 0 && JSON.stringify(matrices[index - 1]) == JSON.stringify(matrix)) {
-        return "Matches Previous Image";
+    if (index > 0 && JSON.stringify(matrices[index - 1]) === JSON.stringify(matrix)) {
+        return 'Matches Previous Image';
     }
 
     matrices[index] = matrix;
-    return "";
+    return '';
 }
 
 function getRGBA(imageData, width, x, y) {
     const index = (y * width + x) * 4;
-    const r = imageData[index];
-    const g = imageData[index + 1];
-    const b = imageData[index + 2];
-    const a = imageData[index + 3];
-    return [r, g, b, a];
+    return [
+        imageData[index],
+        imageData[index + 1],
+        imageData[index + 2],
+        imageData[index + 3],
+    ];
 }
 
 function TopLeftBlack(imageData, width, height) {
     for (let y = 0; y < height - 1; y++) {
         for (let x = 0; x < width - 1; x++) {
-            const rgba = getRGBA(imageData, width, x, y)
+            const rgba = getRGBA(imageData, width, x, y);
             if (rgba[0] < 5 && rgba[1] < 5 && rgba[2] < 5) {
-                let btnRgba = getRGBA(imageData, width, x, y+1)
-                let i = 1
-                // Loop downwards through black pixels until color is reached
-                while (btnRgba[0] < 16 && btnRgba[0] < 16 && btnRgba[0] < 16) {
-                    i++
-                    btnRgba = getRGBA(imageData, width, x, y+i)
+                let btnRgba = getRGBA(imageData, width, x, y + 1);
+                let i = 1;
+                // Loop downward through black pixels until a non-black is reached.
+                // Previously this only checked the red channel three times — a
+                // dark-red pixel could slip through and the scanner walked past
+                // the bulb. Check all three channels.
+                while (btnRgba[0] < 16 && btnRgba[1] < 16 && btnRgba[2] < 16) {
+                    i++;
+                    btnRgba = getRGBA(imageData, width, x, y + i);
                 }
 
                 // Button color
-                if (btnRgba[0] == 136 && btnRgba[1] == 136 && btnRgba[2] == 122) {
-                    x = width
-                    continue
+                if (btnRgba[0] === 136 && btnRgba[1] === 136 && btnRgba[2] === 122) {
+                    x = width;
+                    continue;
                 }
-
-                // Button out of bounds color
-                if (btnRgba[0] == 58 && btnRgba[1] == 51 && (btnRgba[2] >= 44 && btnRgba[2] <= 48)) {
-                    x = width
-                    continue
+                // Button out-of-bounds color
+                if (btnRgba[0] === 58 && btnRgba[1] === 51 && (btnRgba[2] >= 44 && btnRgba[2] <= 48)) {
+                    x = width;
+                    continue;
                 }
-
-                // Found light bulb, return data
-                return { x, y }
+                // Found light bulb
+                return { x, y };
             }
         }
     }
 }
 
 function GetNextTopLeftBlack(imageData, width, height, pos) {
-    let x = pos.x
-    pos.x += 10
-    let rgba = getRGBA(imageData, width, pos.x, pos.y)
+    const startX = pos.x;
+    pos.x += 10;
+    let rgba = getRGBA(imageData, width, pos.x, pos.y);
     while (rgba[0] > 5 || rgba[1] > 5 || rgba[2] > 5) {
-        pos.x++
-        rgba = getRGBA(imageData, width, pos.x, pos.y)
-        if (pos.x - x > 200)
-            return undefined
+        pos.x++;
+        rgba = getRGBA(imageData, width, pos.x, pos.y);
+        if (pos.x - startX > 200) return undefined;
     }
-    return pos
+    return pos;
 }
 
 function GetDistanceBetweenPos(x1, x2) {
-    return Math.abs(x1 - x2)
+    return Math.abs(x1 - x2);
 }
 
 function IsOn(imageData, width, x, y) {
-    let rgba = getRGBA(imageData, width, x, y)
-    let i = 0
+    let rgba = getRGBA(imageData, width, x, y);
+    let i = 0;
     while (rgba[0] < 5 && rgba[1] < 5 && rgba[2] < 5) {
-        i++
-        rgba = getRGBA(imageData, width, x, y + i)
+        i++;
+        rgba = getRGBA(imageData, width, x, y + i);
     }
-    if (debug) console.log("IsOn:");
-    if (debug) console.log(y, x);
-    if (debug) console.log(rgba);
-    if (rgba[0] < 100 && rgba[1] < 100)
-        return 0;
+    if (debug) console.log('IsOn:', y, x, rgba);
+    if (rgba[0] < 100 && rgba[1] < 100) return 0;
     return 1;
 }
 
-var xor_matrix = function (m1, m2) {
-    return range(0, 5).map(function (row) {
-        return range(0, 5).map(function (col) {
-            return m1[row][col] ^ m2[row][col]
-        })
-    })
-}
+const xor_matrix = (m1, m2) =>
+    range(0, 5).map(row => range(0, 5).map(col => m1[row][col] ^ m2[row][col]));
 
+// Inclusive [start, end] range. Was recursive — flattened to Array.from.
 function range(start, end) {
-    if (start === end) return [start];
-    return [start, ...range(start + 1, end)];
+    return Array.from({ length: end - start + 1 }, (_, i) => i + start);
 }
 
 function isEqual(a, b) {
-    for (let i = 0; i < 5; i++)
-        for (let j = 0; j < 5; j++)
-            if (a[i][j] != b[i][j]) return false
-    return true
+    for (let i = 0; i < 5; i++) {
+        for (let j = 0; j < 5; j++) {
+            if (a[i][j] !== b[i][j]) return false;
+        }
+    }
+    return true;
 }
 
+// 5×5 matrix of 1s — the "all lit" goal state. Built once.
+const ALL_ON_MATRIX = range(0, 4).map(() => range(0, 4).map(() => 1));
+
 function TrySolveMidWay() {
-    if (lightIndex < 3) return false
+    if (lightIndex < 3) return false;
 
-    let temp = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']
-    let chars = []
-    for (let i = 0; i < lightIndex; i++) {
-        chars.push(temp[i])
-    }
-
-    let one_matrix = (function () {
-        return range(0, 5).map(function (row) {
-            return range(0, 5).map(function (col) {
-                return 1
-            });
-        })
-    })();
-
-    let data = {}
-    let last_state
-    let copyMatrices = { ...matrices }
+    const chars = BUTTONS.slice(0, lightIndex);
+    const data = {};
+    const copyMatrices = { ...matrices };
     for (let i = 0; i < chars.length; i++) {
-        last_state = copyMatrices[i];
-        if (debug) console.log(last_state);
-        data[chars[i]] = xor_matrix(last_state, copyMatrices[i + 1])
+        data[chars[i]] = xor_matrix(copyMatrices[i], copyMatrices[i + 1]);
     }
-    last_state = copyMatrices[chars.length]
+    const lastState = copyMatrices[chars.length];
 
-    let combosByChars = getAllUniqueStrings(chars)
-    let solution = combosByChars.find(function (letters) {
-        let m = last_state
-        letters.split('').forEach(function (l) {
-            m = xor_matrix(m, data[l])
-        })
-        return isEqual(m, one_matrix)
-    })
+    const combosByChars = getAllUniqueStrings(chars);
+    const solution = combosByChars.find(letters => {
+        let m = lastState;
+        for (const l of letters) m = xor_matrix(m, data[l]);
+        return isEqual(m, ALL_ON_MATRIX);
+    });
 
-    if (solution != "" && solution != undefined) {
-        document.getElementById('LightSolution').innerText = "Solution found early: " + solution
-        document.getElementById('LightSolution').style.display = ""
-        return true
+    if (solution && solution !== '') {
+        const el = document.getElementById('LightSolution');
+        el.textContent = 'Solution found early: ' + solution;
+        el.style.display = '';
+        return true;
     }
-    return false
+    return false;
 }
 
 function permute(arr, size) {
-    if (size === 1) {
-        return arr.map(element => [element]);
-    }
-
-    const permutations = [];
-
+    if (size === 1) return arr.map(x => [x]);
+    const out = [];
     for (let i = 0; i < arr.length; i++) {
         const current = arr[i];
         const remaining = arr.slice(0, i).concat(arr.slice(i + 1));
-
         const remainingPermutations = permute(remaining, size - 1);
-
-        for (const permutation of remainingPermutations) {
-            permutations.push([current].concat(permutation));
+        for (const p of remainingPermutations) {
+            out.push([current].concat(p));
         }
     }
-
-    return permutations;
+    return out;
 }
 
 function getAllUniqueStrings(arr) {
-    const uniqueStrings = new Set();
-
+    const seen = new Set();
     for (let size = 1; size <= arr.length; size++) {
-        const permutations = permute(arr, size);
-        for (const permutation of permutations) {
-            uniqueStrings.add(permutation.join(''));
-        }
+        for (const p of permute(arr, size)) seen.add(p.join(''));
     }
-
-    return [...uniqueStrings];
+    return [...seen];
 }
 
 
 function Solve() {
-    let chars = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']
-
-    let one_matrix = (function () {
-        return range(0, 5).map(function (row) {
-            return range(0, 5).map(function (col) {
-                return 1;
-            });
-        })
-    })();
-
-    let data = {}
-    let last_state
-
-    for (let i = 0; i < matrices.length-1; i++) {
-        last_state = matrices[i]
-        if (debug) console.log(last_state)
-        data[chars[i]] = xor_matrix(last_state, matrices[i+1])
+    const data = {};
+    for (let i = 0; i < matrices.length - 1; i++) {
+        data[BUTTONS[i]] = xor_matrix(matrices[i], matrices[i + 1]);
     }
+    const lastState = matrices[matrices.length - 1];
 
-    last_state = matrices[matrices.length - 1]
+    const combos = getSolveCombos();
+    const solution = combos.find(letters => {
+        let m = lastState;
+        for (const l of letters) m = xor_matrix(m, data[l]);
+        return isEqual(m, ALL_ON_MATRIX);
+    });
 
-    let solution = combos.find(function (letters) {
-        let m = last_state
-        letters.split('').forEach(function (l) {
-            m = xor_matrix(m, data[l])
-        })
-        return isEqual(m, one_matrix)
-    })
-    if (solution != "" && solution != undefined)
-        document.getElementById('LightSolution').innerText = "Solution: " + solution;
-    else
-        document.getElementById('LightSolution').innerText = "No solution found. Click me to reset";
-    document.getElementById('LightSolution').style.display = "";
+    const el = document.getElementById('LightSolution');
+    el.textContent = (solution !== undefined && solution !== '')
+        ? 'Solution: ' + solution
+        : 'No solution found. Click me to reset';
+    el.style.display = '';
     if (debug) console.log(solution);
 }
