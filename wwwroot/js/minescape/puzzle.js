@@ -1,6 +1,5 @@
-import Puzzle from './puzzle-async-solver';
+import { preparePuzzleSolver, solvePuzzle } from './puzzle-async-solver';
 import { readPuzzle } from './puzzle-recognition.js';
-import { unzipSync } from 'fflate';
 
 const colors = {
     tile: '#ccc',
@@ -23,6 +22,8 @@ var solutionSteps = null
 var solutionTileCanvases = []
 
 let debug = false
+// Counts solves, so a slow earlier one can't replace a newer screenshot's answer.
+let solveToken = 0
 function getCurrentPage() {
     return document.getElementById("Navigation").querySelectorAll("input:checked")[0].value
 }
@@ -75,6 +76,13 @@ document.getElementById("PuzzleInputZone").addEventListener('dragleave', functio
     this.classList.remove('dragover');
 });
 
+// The Puzzle tab is the default one, so the solver's databases download when
+// the visitor starts using the input rather than on every page view. Choosing a
+// file takes long enough to cover most of the download; a paste starts it too.
+for (const type of ['pointerdown', 'dragenter', 'focusin']) {
+    document.getElementById("PuzzleInputZone").addEventListener(type, preparePuzzleSolver, { once: true });
+}
+
 function readFile(input) {
     if (!input.files || !input.files[0]) return;
     const reader = new FileReader();
@@ -86,65 +94,11 @@ function readFile(input) {
     reader.readAsDataURL(input.files[0]);
 }
 
-class PartitionData {
-    constructor(tiles) {
-        this.dbs = [];
-        this.partitions = [];
-        this.numTiles = 16;
-        this._loadDatabase();
-    }
-
-    async _loadDatabase() {
-        let response = await fetch(`../Data/15/info.json`);
-        let json;
-        if (response.ok) {
-            json = await response.json();
-        } else {
-            throw new Error('Database info json could not be loaded');
-        }
-
-        let promises = [];
-
-        for (let partition of json['partitions']) {
-            let fileName = `15_`
-                + partition.join(',')
-                + '.zip';
-
-            promises.push(fetch(`../Data/15/${fileName}`)
-                .then(response => {
-                    if (response.ok) {
-                        return response.arrayBuffer();
-                    } else {
-                        throw new Error('Database could not be loaded');
-                    }
-                }).then(buffer => {
-
-                    let decompressedData;
-                    try {
-                        let uint8Array = new Uint8Array(buffer);
-                        decompressedData = unzipSync(uint8Array);
-                    } catch (error) {
-                        throw new Error(`Decompression failed: ${error}`);
-                    }
-
-                    let fileContent = decompressedData[Object.keys(decompressedData)[0]];
-
-                    this.partitions.push(partition);
-                    this.dbs.push(fileContent);
-                }));
-        }
-
-        await Promise.all(promises);
-
-    }
-}
-
-var partitionData = new PartitionData();
-
 function Solve() {
     const solutionDiv = document.getElementById('solution')
     const read = readPuzzle(ctx.getImageData(0, 0, canvas.width, canvas.height))
     if (read.error) {
+        solveToken++
         delete solutionDiv.dataset.state
         solutionDiv.innerText = read.error
         return
@@ -164,17 +118,18 @@ function Solve() {
         return tile
     })
 
-    Puzzle.solve(
-        initialState,
-        initialState.indexOf(15),
-        partitionData.partitions,
-        partitionData.dbs
-    ).then(ans => {
+    const token = ++solveToken
+    solutionDiv.innerText = 'Solving…'
+    solvePuzzle(initialState, initialState.indexOf(15)).then(ans => {
+        if (token !== solveToken) return
         solutionInitial = initialState
         solutionSteps = ans
         ResetSolution()
-        //document.getElementById('solution').innerText = "Solution: \n\n" + ans + "\n\nInstructions: \n\nu - tile goes up\nd - tile goes down\nr - tile goes right\nl - tile goes left";
     }).catch(e => {
+        if (token !== solveToken) return
+        solutionDiv.innerText = e.message === 'timeout'
+            ? 'No solution found within 2 minutes. Check that the screenshot shows the whole puzzle and try again.'
+            : `The solver failed (${e.message}). Try again in a moment.`
         if (debug) console.error(e.message);
     });
 }

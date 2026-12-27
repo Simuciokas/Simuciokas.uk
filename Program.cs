@@ -58,9 +58,7 @@ app.UseStaticFiles(new StaticFileOptions
 });
 
 var provider = new FileExtensionContentTypeProvider();
-provider.Mappings[".7z"] = "application/x-msdownload";
 provider.Mappings[".zip"] = "application/x-msdownload";
-provider.Mappings[".db"] = "application/x-msdownload";
 provider.Mappings[".json"] = "application/json";
 provider.Mappings[".webp"] = "image/webp";
 provider.Mappings[".svg"] = "image/svg+xml";

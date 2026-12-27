@@ -17,8 +17,11 @@ class PatternDatabaseHeuristic {
 
         this.partitions = grid.partitions;
         let dbsNew = []
+        // The worker's databases are Uint8Arrays already; viewing them avoids a
+        // 34 MB copy per solve.
         this.partitions.forEach((partition, index) => {
-            dbsNew.push(ndarray(new Uint8Array(grid.dbs[index]), new Uint8Array(partition.length).fill(this.numTiles)));
+            const db = grid.dbs[index];
+            dbsNew.push(ndarray(db instanceof Uint8Array ? db : new Uint8Array(db), new Uint8Array(partition.length).fill(this.numTiles)));
         });
         this.dbs = dbsNew;
 

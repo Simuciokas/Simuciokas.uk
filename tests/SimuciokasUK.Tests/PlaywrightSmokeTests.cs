@@ -380,6 +380,35 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
         await Expect(page.Locator("#solution")).ToContainTextAsync("Click on the drawing", new() { Timeout = 60_000 });
     }
 
+    // The pattern databases are 4.4 MB and the Puzzle tab is the default one, so
+    // they load on first use of the Puzzle box, once, inside the solver worker.
+    [Fact]
+    public async Task Minescape_DownloadsPuzzleDatabases_OnlyWhenThePuzzleBoxIsUsed()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        var databaseRequests = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        ctx.Request += (_, request) =>
+        {
+            if (request.Url.Contains("/Data/15/")) databaseRequests.Enqueue(new Uri(request.Url).AbsolutePath);
+        };
+
+        await page.GotoAsync("/Minescape", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await page.WaitForTimeoutAsync(1000);
+        Assert.Empty(databaseRequests);
+
+        await page.Locator("#PuzzleInput").SetInputFilesAsync(FixturePath("puzzle", "puzzle1.png"));
+        await Expect(page.Locator("#solution")).ToContainTextAsync("Click on the drawing", new() { Timeout = 60_000 });
+        var afterFirst = databaseRequests.OrderBy(p => p).ToArray();
+        Assert.Equal(4, afterFirst.Length);   // info.json and three zips
+        Assert.Equal(afterFirst.Distinct().Count(), afterFirst.Length);
+
+        await page.Locator("#PuzzleInput").SetInputFilesAsync(FixturePath("puzzle", "puzzle2.png"));
+        await Expect(page.Locator("#solution")).ToHaveAttributeAsync("data-state", "12,10,3,9,5,8,0,15,13,11,2,6,1,14,7,4");
+        await Expect(page.Locator("#solution")).ToContainTextAsync("Click on the drawing", new() { Timeout = 60_000 });
+        Assert.Equal(afterFirst, databaseRequests.OrderBy(p => p).ToArray());
+    }
+
     // puzzle2..5 are one puzzle at GUI scales 4, 5, 2 and 1; puzzle4 is GUI
     // scale 2 as the game draws it, one tile column a pixel off. The others are
     // made from puzzle5 and puzzle4: GUI scale 6, screenshots resized by nearest

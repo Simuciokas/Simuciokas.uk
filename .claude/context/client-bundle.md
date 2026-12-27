@@ -36,13 +36,13 @@ The Minescape page is a single Razor page (`Pages/Minescape/Index.cshtml`) with 
 
 ## Worker
 
-`puzzle-async-solver.js` instantiates the worker:
+`puzzle-async-solver.js` instantiates the worker on the first solve or `preparePuzzleSolver()` call:
 
 ```js
 new Worker(new URL('./puzzle-solver.worker.js', import.meta.url), { type: 'module' })
 ```
 
-The `.js` extension and `{ type: 'module' }` are both required for esbuild's worker output to load correctly. The worker uses `fflate` to decompress pre-computed pattern DBs.
+The `.js` extension and `{ type: 'module' }` are both required for esbuild's worker output to load correctly. The worker fetches the pattern DBs from `/Data/15/` (base URL sent by the page, since relative URLs in a worker resolve against `/dist/`) and decompresses them with `fflate`. The worker URL carries `?v=<content hash>`: `build.mjs` builds the worker first, hashes it, and defines `PUZZLE_WORKER_VERSION` for the main bundle. `/dist` files are cached for a year (by Cloudflare too, per compression variant), so without the tag a changed worker never reaches returning visitors and the new page talks to the old one.
 
 ## Chart.js lazy load
 
