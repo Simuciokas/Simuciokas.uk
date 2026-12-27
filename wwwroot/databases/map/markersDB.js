@@ -1875,7 +1875,7 @@ var markersDB = {
         ],
         "name": "Teleports Charter"
     },
-    "teleportsCharter": {
+    "teleportsCape": {
         "created": false,
         "raw": [
             {
@@ -1900,6 +1900,6 @@ var markersDB = {
                 "hovertext": "Crafting Guild"
             }
         ],
-        "name": "Teleports Charter"
+        "name": "Teleports Cape"
     },
 };
