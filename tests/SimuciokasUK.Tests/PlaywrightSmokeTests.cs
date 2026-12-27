@@ -313,7 +313,44 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
             }
         }
 
-        await Expect(page.Locator("#LightSolution")).ToBeVisibleAsync(new() { Timeout = 30_000 });
+        await Expect(page.Locator("#LightSolution")).ToHaveTextAsync("Solution found early: AD", new() { Timeout = 30_000 });
+    }
+
+    // AllOn.png and AllOnButBottomRight.png are Initial.png with lit bulbs
+    // pasted over the dark ones.
+    private static async Task UploadLightAsync(IPage page, int step, string file)
+    {
+        var path = FixturePath("light", file);
+        Assert.True(File.Exists(path), $"missing fixture: {path}");
+        await page.Locator($"#LightInput{step}").SetInputFilesAsync(path);
+    }
+
+    [Fact]
+    public async Task Light_SaysSolved_WhenAScreenshotShowsEveryBulbLit()
+    {
+        var (ctx, page) = await OpenAsync("/Minescape#Light");
+        await using var _ = ctx;
+
+        await UploadLightAsync(page, 0, "Initial.png");
+        await Expect(page.Locator("#LightInput1")).ToBeVisibleAsync(new() { Timeout = 10_000 });
+        await UploadLightAsync(page, 1, "AllOn.png");
+
+        await Expect(page.Locator("#LightSolution")).ToHaveTextAsync("All lights are on, the box is solved.", new() { Timeout = 10_000 });
+        await Expect(page.Locator("#LightInput2")).ToBeHiddenAsync();
+    }
+
+    [Fact]
+    public async Task Light_KeepsAsking_WhileTheLastRowOrColumnHasADarkBulb()
+    {
+        var (ctx, page) = await OpenAsync("/Minescape#Light");
+        await using var _ = ctx;
+
+        await UploadLightAsync(page, 0, "Initial.png");
+        await Expect(page.Locator("#LightInput1")).ToBeVisibleAsync(new() { Timeout = 10_000 });
+        await UploadLightAsync(page, 1, "AllOnButBottomRight.png");
+
+        await Expect(page.Locator("#LightInput2")).ToBeVisibleAsync(new() { Timeout = 10_000 });
+        await Expect(page.Locator("#LightSolution")).ToBeHiddenAsync();
     }
 
     [Fact]

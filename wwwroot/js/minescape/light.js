@@ -1,5 +1,5 @@
 // Light-puzzle solver. Sequential 9-step upload flow (Initial + buttons A..H);
-// each upload OCRs the 5×5 grid via pixel sampling, then a brute-force search
+// each upload OCRs the 6×6 grid via pixel sampling, then a brute-force search
 // over subsets of {A..H} finds the combination whose XOR turns the final
 // state into all-on.
 
@@ -96,7 +96,12 @@ function imageOnLoad(img) {
         document.getElementById('LightInput' + lightIndex).style.display = 'none';
         document.getElementById('LightDescription' + lightIndex).style.display = 'none';
 
-        if (lightIndex < TOTAL_STEPS - 1) {
+        // Pressing the buttons in screenshot order can itself solve the box
+        // (a solution of A, AB, ABCD...). Nothing is left to press then.
+        if (isAllOn(matrices[lightIndex])) {
+            lightIndex = TOTAL_STEPS;
+            showLightSolution('All lights are on, the box is solved.');
+        } else if (lightIndex < TOTAL_STEPS - 1) {
             if (TrySolveMidWay()) {
                 lightIndex = TOTAL_STEPS;
             } else {
@@ -268,20 +273,22 @@ function range(start, end) {
     return Array.from({ length: end - start + 1 }, (_, i) => i + start);
 }
 
-function isEqual(a, b) {
-    for (let i = 0; i < 5; i++) {
-        for (let j = 0; j < 5; j++) {
-            if (a[i][j] !== b[i][j]) return false;
-        }
-    }
-    return true;
+// The goal state: every bulb of the 6×6 grid lit.
+function isAllOn(matrix) {
+    return matrix.every(row => row.every(v => v === 1));
 }
 
-// 5×5 matrix of 1s — the "all lit" goal state. Built once.
-const ALL_ON_MATRIX = range(0, 4).map(() => range(0, 4).map(() => 1));
+function showLightSolution(text) {
+    const el = document.getElementById('LightSolution');
+    el.textContent = text;
+    el.style.display = '';
+}
 
+// Searches the buttons seen so far for presses that finish the box from the
+// latest screenshot. Any match lights all 36 bulbs, so it is a full solution
+// even before every button has been seen.
 function TrySolveMidWay() {
-    if (lightIndex < 3) return false;
+    if (lightIndex === 0) return false;
 
     const chars = BUTTONS.slice(0, lightIndex);
     const data = {};
@@ -295,13 +302,11 @@ function TrySolveMidWay() {
     const solution = combosByChars.find(letters => {
         let m = lastState;
         for (const l of letters) m = xor_matrix(m, data[l]);
-        return isEqual(m, ALL_ON_MATRIX);
+        return isAllOn(m);
     });
 
-    if (solution && solution !== '') {
-        const el = document.getElementById('LightSolution');
-        el.textContent = 'Solution found early: ' + solution;
-        el.style.display = '';
+    if (solution) {
+        showLightSolution('Solution found early: ' + solution);
         return true;
     }
     return false;
@@ -341,13 +346,11 @@ function Solve() {
     const solution = combos.find(letters => {
         let m = lastState;
         for (const l of letters) m = xor_matrix(m, data[l]);
-        return isEqual(m, ALL_ON_MATRIX);
+        return isAllOn(m);
     });
 
-    const el = document.getElementById('LightSolution');
-    el.textContent = (solution !== undefined && solution !== '')
+    showLightSolution((solution !== undefined && solution !== '')
         ? 'Solution: ' + solution
-        : 'No solution found. Click me to reset';
-    el.style.display = '';
+        : 'No solution found. Click me to reset');
     if (debug) console.log(solution);
 }
