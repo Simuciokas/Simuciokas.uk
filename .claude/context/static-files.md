@@ -45,7 +45,7 @@ The `_Layout.cshtml` and page-specific `<script>`/`<link>` tags use `asp-append-
 **The 1-hour bucket isn't 1 hour on prod.** On simuciokas.uk (not dev) Cloudflare caches `/Data/*.json` and `/databases/...` files itself and sends browsers `max-age=31536000`, whatever the origin says. An unversioned URL therefore keeps its old content for returning visitors even after a deploy. Files fetched from JavaScript get versioned URLs from the page via `IFileVersionProvider.AddFileVersionToPath` on the physical `/databases/...` path, not the `/Data` alias, which the provider can't resolve:
 - `/Minescape`: `DataUrl()` in `Pages/Minescape/Index.cshtml` puts the five lookup tables on the bundle's `<script id="minescape-solvers">` as `data-*` attributes and in the preload links; `data.js` reads them.
 - `/Map`: the marker scripts' URLs are on `baseMarkers.js`'s script tag.
-- Still unversioned: the puzzle images under `/Data/15/` (`puzzle.js`).
+- Still unversioned: the Puzzle solver's pattern databases under `/Data/15/` (`puzzle.js`).
 
 ## Per-worker CSP override
 

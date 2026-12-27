@@ -281,9 +281,46 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
 
         await page.Locator("#PuzzleInput").SetInputFilesAsync(puzzleImage);
 
-        // The solver runs on a web worker; #solution is populated when the
-        // pipeline finishes. Generous timeout (OCR is slow on first run).
-        await Expect(page.Locator("#solution")).Not.ToHaveTextAsync("", new() { Timeout = 60_000 });
+        // The solver runs on a web worker; the step-through drawing appears
+        // when it finishes. Generous timeout (the pattern databases load first).
+        await Expect(page.Locator("#solution")).ToContainTextAsync("Click on the drawing", new() { Timeout = 60_000 });
+    }
+
+    // puzzle2..5 are one puzzle at GUI scales 4, 5, 2 and 1; puzzle4 is GUI
+    // scale 2 as the game draws it, one tile column a pixel off. The others are
+    // made from puzzle5 and puzzle4: GUI scale 6, screenshots resized by nearest
+    // pixel and smoothly, and a dark, speckled backdrop like a full-screen
+    // capture at night.
+    [Theory]
+    [InlineData("puzzle1.png", "15,14,13,3,4,7,8,10,1,0,12,9,11,2,5,6")]
+    [InlineData("puzzle2.png", "12,10,3,9,5,8,0,15,13,11,2,6,1,14,7,4")]
+    [InlineData("puzzle3.png", "12,10,3,9,5,8,0,15,13,11,2,6,1,14,7,4")]
+    [InlineData("puzzle4.png", "12,10,3,9,5,8,0,15,13,11,2,6,1,14,7,4")]
+    [InlineData("puzzle5.png", "12,10,3,9,5,8,0,15,13,11,2,6,1,14,7,4")]
+    [InlineData("puzzle5-gui-scale-6.png", "12,10,3,9,5,8,0,15,13,11,2,6,1,14,7,4")]
+    [InlineData("puzzle5-resized-150pct.png", "12,10,3,9,5,8,0,15,13,11,2,6,1,14,7,4")]
+    [InlineData("puzzle5-resized-330pct-smooth.png", "12,10,3,9,5,8,0,15,13,11,2,6,1,14,7,4")]
+    [InlineData("puzzle4-dark-surroundings.png", "12,10,3,9,5,8,0,15,13,11,2,6,1,14,7,4")]
+    public async Task Puzzle_ReadsTheGrid_AtAnyScale(string file, string expectedState)
+    {
+        var (ctx, page) = await OpenAsync("/Minescape");
+        await using var _ = ctx;
+
+        await page.Locator("#PuzzleInput").SetInputFilesAsync(FixturePath("puzzle", file));
+
+        await Expect(page.Locator("#solution")).ToHaveAttributeAsync("data-state", expectedState, new() { Timeout = 10_000 });
+    }
+
+    [Fact]
+    public async Task Puzzle_SaysBadImage_ForAPictureWithoutAPuzzle()
+    {
+        var (ctx, page) = await OpenAsync("/Minescape");
+        await using var _ = ctx;
+
+        await page.Locator("#PuzzleInput").SetInputFilesAsync(FixturePath("light", "Initial.png"));
+
+        await Expect(page.Locator("#solution")).ToContainTextAsync("Bad image", new() { Timeout = 10_000 });
+        await Expect(page.Locator("#solution")).Not.ToHaveAttributeAsync("data-state", new System.Text.RegularExpressions.Regex("."));
     }
 
     // ---------- Light (9-step file upload flow) ----------
