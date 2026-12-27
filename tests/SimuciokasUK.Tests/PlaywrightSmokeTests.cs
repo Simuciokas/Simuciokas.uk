@@ -70,6 +70,24 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
         await Expect(page.Locator("#Anagram")).ToBeHiddenAsync();
     }
 
+    [Fact]
+    public async Task Minescape_FetchesEachLookupTableOnce_ByItsVersionedUrl()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        var requested = new List<string>();
+        page.Request += (_, request) => requested.Add(new Uri(request.Url).PathAndQuery);
+
+        await page.GotoAsync("/Minescape", new() { WaitUntil = WaitUntilState.NetworkIdle });
+
+        foreach (var table in new[] { "anagrams", "beacons", "chests", "hotcold", "maps" })
+        {
+            // The preload and data.js's fetch share one URL, so one request.
+            Assert.Single(requested, url => url.StartsWith($"/databases/{table}.json?v="));
+            Assert.DoesNotContain(requested, url => url.StartsWith($"/Data/{table}.json"));
+        }
+    }
+
     // ---------- Typeahead solvers ----------
 
     [Fact]

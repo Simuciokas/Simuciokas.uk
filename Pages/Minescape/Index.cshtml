@@ -1,5 +1,14 @@
 ﻿@page
 @model IndexModel
+@inject Microsoft.AspNetCore.Mvc.ViewFeatures.IFileVersionProvider FileVersions
+@functions {
+    // URL of a lookup table for data.js. The content hash (?v=...) gives an
+    // edited file a new URL. Without it browsers and Cloudflare keep serving
+    // the old copy: Cloudflare caches /Data files and tells browsers to keep
+    // them for a year.
+    private string DataUrl(string name) =>
+        FileVersions.AddFileVersionToPath(HttpContext.Request.PathBase, $"/databases/{name}.json");
+}
 @{
     ViewData["Title"] = "Clue Helper";
 
@@ -403,15 +412,17 @@
         </div>
     </div>
 
-    <script type="module" src="~/dist/minescape-solvers.js" asp-append-version="true"></script>
+    <script type="module" id="minescape-solvers" src="~/dist/minescape-solvers.js" asp-append-version="true"
+            data-anagrams="@DataUrl("anagrams")" data-beacons="@DataUrl("beacons")" data-chests="@DataUrl("chests")"
+            data-hotcold="@DataUrl("hotcold")" data-maps="@DataUrl("maps")"></script>
 }
 
 @section Head {
     @* Preload the lookup tables in parallel with the JS bundle so data.js's
        Promise.allSettled fetches resolve faster on cold loads. *@
-    <link rel="preload" href="~/Data/anagrams.json" as="fetch" type="application/json" crossorigin />
-    <link rel="preload" href="~/Data/beacons.json"  as="fetch" type="application/json" crossorigin />
-    <link rel="preload" href="~/Data/chests.json"   as="fetch" type="application/json" crossorigin />
-    <link rel="preload" href="~/Data/hotcold.json"  as="fetch" type="application/json" crossorigin />
-    <link rel="preload" href="~/Data/maps.json"     as="fetch" type="application/json" crossorigin />
+    <link rel="preload" href="@DataUrl("anagrams")" as="fetch" type="application/json" crossorigin />
+    <link rel="preload" href="@DataUrl("beacons")"  as="fetch" type="application/json" crossorigin />
+    <link rel="preload" href="@DataUrl("chests")"   as="fetch" type="application/json" crossorigin />
+    <link rel="preload" href="@DataUrl("hotcold")"  as="fetch" type="application/json" crossorigin />
+    <link rel="preload" href="@DataUrl("maps")"     as="fetch" type="application/json" crossorigin />
 }

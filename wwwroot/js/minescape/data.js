@@ -1,12 +1,12 @@
-const urls = [
-    `../Data/anagrams.json`,
-    `../Data/beacons.json`,
-    `../Data/chests.json`,
-    `../Data/hotcold.json`,
-    `../Data/maps.json`
-];
+// The page puts each table's versioned URL (?v=<content hash>) on the bundle's
+// script tag, so an edited file is fetched fresh. The plain /Data path is the
+// fallback.
+const names = ['anagrams', 'beacons', 'chests', 'hotcold', 'maps'];
+const versionedUrls = (typeof document !== 'undefined'
+    && document.getElementById('minescape-solvers')?.dataset) || {};
+const urls = names.map(name => versionedUrls[name] || `../Data/${name}.json`);
 
-const keyFromUrl = (url) => url.split("/").pop().split(".")[0];
+const keyFromUrl = (url) => url.split("?")[0].split("/").pop().split(".")[0];
 
 const fetchOne = async (url) => {
     const response = await fetch(url);
