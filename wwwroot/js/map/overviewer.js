@@ -297,6 +297,10 @@ overviewer.util = {
 
 
         overviewer.map = L.map('mcmap', {crs: L.CRS.Simple});
+        if (overviewerConfig.map.hideOverlayControl) {
+            // overviewer.css hides the layer and category panels under this class.
+            overviewer.map.getContainer().classList.add('no-overlay');
+        }
 
         overviewer.map.attributionControl.setPrefix('<a style="display: none;" href="https://overviewer.org">Overviewer/Leaflet</a>');
 
@@ -383,6 +387,9 @@ overviewer.util = {
                     mg.addTo(overviewer.map);
                 }
             }
+            if (ovconf.marker_groups) {
+                overviewer.util.addToggleAllButton(ovconf.markerCtrl, ovconf.marker_groups);
+            }
             // Update overlays
             for (var olw in overviewer.collections.overlays) {
                 for (var ol in overviewer.collections.overlays[olw]) {
@@ -463,7 +470,11 @@ overviewer.util = {
                     for (var mkidx = 0; mkidx < markers[obj.path].length; mkidx++) {
                         var marker_group = new L.layerGroup();
                         var marker_entry = markers[obj.path][mkidx];
-                        L.Util.setOptions(marker_group, {default_checked: marker_entry.checked});
+                        // With the panel every category starts selected; without
+                        // it, only the ones markers.js flags showWithoutOverlay.
+                        var shown = !overviewerConfig.map.hideOverlayControl
+                            || marker_entry.showWithoutOverlay === true;
+                        L.Util.setOptions(marker_group, {default_checked: shown});
                         for (var dbidx = 0; dbidx < markersDB[marker_entry.groupName]?.raw.length; dbidx++) {
                             var db = markersDB[marker_entry.groupName].raw[dbidx];
                             /*if(db.text == "Praying stand") {
@@ -855,12 +866,6 @@ overviewer.util = {
 
         overviewer.map.setView(latlngcoords, zoom);
 
-        if (overviewerConfig.map.hideLayerControl)
-            document.querySelector('div.leaflet-control-layers:nth-child(2)').style = 'display: none;'
-
-        if (overviewerConfig.map.hideLayerControl)
-            document.querySelector('div.leaflet-control-layers:nth-child(3)').style = 'display: none;'
-
         if (ovconf.showlocationmarker) {
             var locationIcon = L.icon({
                 iconUrl: overviewerConfig.CONST.image.queryMarker,
@@ -919,5 +924,40 @@ overviewer.util = {
             }
         }
         return false;
+    },
+    /**
+     * Puts a "Select all" / "Deselect all" button above the category
+     * checkboxes. It sits outside the control's overlays list because Leaflet
+     * rebuilds that list whenever a layer is added or removed.
+     */
+    'addToggleAllButton': function(ctrl, groups) {
+        var list = ctrl.getContainer().querySelector('.leaflet-control-layers-list');
+        var button = L.DomUtil.create('button', 'ov-toggle-all');
+        button.type = 'button';
+        list.insertBefore(button, list.firstChild);
+
+        var all = Object.values(groups);
+        var allShown = function() {
+            return all.every(function(g) { return overviewer.map.hasLayer(g); });
+        };
+        var refresh = function() {
+            button.textContent = allShown() ? 'Deselect all' : 'Select all';
+        };
+        L.DomEvent.disableClickPropagation(button);
+        L.DomEvent.on(button, 'click', function() {
+            var show = !allShown();
+            all.forEach(function(g) {
+                if (show) g.addTo(overviewer.map); else g.remove();
+            });
+            refresh();
+        });
+
+        // The control is rebuilt on every base-layer change; keep one listener.
+        if (overviewer.util.toggleAllRefresh) {
+            overviewer.map.off('overlayadd overlayremove', overviewer.util.toggleAllRefresh);
+        }
+        overviewer.util.toggleAllRefresh = refresh;
+        overviewer.map.on('overlayadd overlayremove', refresh);
+        refresh();
     }
 };

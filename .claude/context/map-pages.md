@@ -1,14 +1,16 @@
 # Map pages (Leaflet + Overviewer)
 
-Read this when changing `Pages/Map/Index.cshtml` or `Pages/MapNoOverlay/Index.cshtml`.
+Read this when changing `Pages/Map/Index.cshtml` or anything under `wwwroot/js/map/` and `wwwroot/databases/map/`.
 
 ## Anatomy
 
-Two near-identical pages render a Minecraft-style tile map via [Overviewer](https://overviewer.org/) + Leaflet:
-- `/Map` — full map with overlay control visible.
-- `/MapNoOverlay` — same map, but `overviewerConfig.map.hideOverlayControl = true`. Used as the iframe src by solver pages (so users see the location pin but not the overlay sidebar).
+One page renders a Minecraft-style tile map via [Overviewer](https://overviewer.org/) + Leaflet, in two modes:
+- `/Map` — the top-right panels are shown, every category in `markers.js` starts selected, and a "Select all" / "Deselect all" button (`overviewer.util.addToggleAllButton`) sits above the category checkboxes.
+- `/Map?overlay=false` (also `0`, `off`, `no`) — no panels (`#mcmap.no-overlay` in `overviewer.css`), and only the categories with `"showWithoutOverlay": true` in `markers.js` are drawn. A new category without the flag stays off this mode, so leave it off deliberately. The solver iframes use this mode (`_solution.js` `buildMapUrl`).
 
-Both pages set `Layout = null` (no site chrome), inline `<head>` markup, and a `<div id="mcmap">` body.
+`init-map.js` turns the query string into `overviewerConfig.map.hideOverlayControl`; `overviewer.js` reads that flag when it builds the marker groups. The `#/x/y/z/...` hash only positions the map. Don't tie the mode to it: the map rewrites the hash as you pan, so a reload or a shared link would switch modes. `/MapNoOverlay` and `/Minescape/MapNoOverlay` redirect to `/Map?overlay=false` (rewrite rules in `Program.cs`), and browsers carry the hash across the redirect.
+
+The page sets `Layout = null` (no site chrome), inline `<head>` markup, and a `<div id="mcmap">` body.
 
 The `<head>` scripts (all `defer`, all `asp-append-version="true"`):
 1. `jquery.min.js` (3.7.1 — bumped from 1.11.3 which had CVEs; only `$.get` in `labels.js` actually uses jQuery)
@@ -18,7 +20,7 @@ The `<head>` scripts (all `defer`, all `asp-append-version="true"`):
 5. `baseMarkers.js` — calls `overviewer.util.injectMarkerScript(...)` for `markersDB.js`, `markers.js` and `regions.js`. The URLs come from `data-markers-db` / `data-markers` / `data-regions` on its own `<script>` tag, which the page fills via `IFileVersionProvider` with a content-hash `?v=`, so an edited marker file isn't served stale from the browser or Cloudflare cache. Marker groups are keyed by `groupName` from `markers.js`; a duplicated key in `markersDB.js` silently replaces the earlier group.
 6. `labels.js`
 7. `MovingMarker.js`
-8. `init-map.js` (or `init-map-no-overlay.js` on the no-overlay page) — the per-page bootstrap, extracted out of inline `<script>` so the strict CSP (`script-src 'self'`) doesn't block it. See "Critical timing detail" below for what's inside.
+8. `init-map.js` — the bootstrap (overlay mode from the query string, then `initialize()` on `load`), extracted out of inline `<script>` so the strict CSP (`script-src 'self'`) doesn't block it. See "Critical timing detail" below for what's inside.
 
 **Tile images load from `https://map.minescape.net/...`** — third-party host. The site CSP explicitly allows that origin under `img-src` (see `Helpers/SecurityHeaders.cs`). If you change the tile source, update the CSP and `Pages/Privacy.cshtml`'s third-party section.
 
@@ -44,7 +46,7 @@ That call lives in [`wwwroot/js/map/init-map.js`](../../wwwroot/js/map/init-map.
 window.addEventListener('load', () => overviewer.util.initialize());
 ```
 
-`MapNoOverlay/Index.cshtml` uses [`init-map-no-overlay.js`](../../wwwroot/js/map/init-map-no-overlay.js) instead, which additionally sets `overviewerConfig.map.hideOverlayControl = true` on `DOMContentLoaded` (so it runs once `overviewerConfig.js` has executed, but before `initialize()`).
+The overlay flag is set at the top of the same file, before `initialize()`; `overviewerConfig.js` has already run because `defer` scripts execute in order.
 
 This was broken once already (changed to `DOMContentLoaded` during a refactor — markers vanished). Don't repeat it.
 

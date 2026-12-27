@@ -16,7 +16,7 @@ Build()
   → UseSecurityHeaders   (X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Permissions-Policy, Content-Security-Policy)
   → UseStaticFiles (default mount, with SetCacheControl)
   → foreach alias: UseStaticFileAlias  (see static-files.md)
-  → UseRewriter (Minescape/Map → Map, Minescape/MapNoOverlay → MapNoOverlay redirects)
+  → UseRewriter (Minescape/Map → Map; MapNoOverlay and Minescape/MapNoOverlay → Map?overlay=false)
   → UseRouting
   → UseRequestScopeLogging   (begins scope with RequestId/ClientIp/Path)
   → SchemaMigrator.Run       (one-time, on a scoped IDbConnection; sets WAL + applies pending migrations)

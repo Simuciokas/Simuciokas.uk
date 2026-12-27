@@ -184,3 +184,18 @@ div.worldcontrol select {
     background: 0;
     border: 0;
 }
+
+/* "Select all" / "Deselect all" above the category checkboxes. */
+.ov-toggle-all {
+    display: block;
+    width: 100%;
+    margin: 0 0 4px;
+    padding: 2px 6px;
+    font: inherit;
+    cursor: pointer;
+}
+
+/* /Map?overlay=false: no top-right panels. */
+#mcmap.no-overlay .leaflet-control-layers {
+    display: none;
+}

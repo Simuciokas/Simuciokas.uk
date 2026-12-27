@@ -13,9 +13,6 @@ Current entries:
 | `/Data` | `wwwroot/databases` |
 | `/MapImages` | `wwwroot/img/maps` |
 | `/Icons` | `wwwroot/img/icons` |
-| `/MapNoOverlay` | `wwwroot` |
-| `/MapNoOverlay/Icons` | `wwwroot/img/icons` |
-| `/MapNoOverlay/Data` | `wwwroot/databases` |
 | `/Map` | `wwwroot` |
 | `/Map/Icons` | `wwwroot/img/icons` |
 | `/Map/Data` | `wwwroot/databases` |

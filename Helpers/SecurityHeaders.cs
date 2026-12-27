@@ -12,7 +12,7 @@ namespace SimuciokasUK.Helpers
         //  * worker-src includes blob: — esbuild emits the puzzle solver as a
         //    file at /dist/puzzle-solver.worker.js, but Bootstrap/other libs
         //    may use blob: workers internally.
-        //  * frame-src 'self' — MapNoOverlay iframes inside the solvers.
+        //  * frame-src 'self' — /Map?overlay=false iframes inside the solvers.
         public const string CspReportPath = "/api/csp-report";
 
         private const string ContentSecurityPolicy =

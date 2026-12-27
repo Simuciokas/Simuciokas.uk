@@ -1,7 +1,7 @@
 // Helpers for rendering clue-solution map iframes.
 //
 // The location string in the JSON DB is the format "x, y, z" (Minescape world
-// coords). renderMapIframe builds the safe MapNoOverlay URL and replaces the
+// coords). renderMapIframe builds the safe /Map?overlay=false URL and replaces the
 // target container's contents with a single <iframe>.
 
 export function parseLocation(location) {
@@ -11,7 +11,7 @@ export function parseLocation(location) {
 
 export function buildMapUrl(location) {
     const { x, y, z } = parseLocation(location);
-    return `MapNoOverlay/#/${encodeURIComponent(x)}/${encodeURIComponent(y)}/${encodeURIComponent(z)}/-2/minescape/minescape`;
+    return `/Map?overlay=false#/${encodeURIComponent(x)}/${encodeURIComponent(y)}/${encodeURIComponent(z)}/-2/minescape/minescape`;
 }
 
 // Replace the contents of `containerId` with an iframe pointing at the map.

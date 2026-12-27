@@ -73,9 +73,6 @@ var aliases = new (string RequestPath, string PhysicalRelativePath)[]
     ("/Data",                 "wwwroot/databases"),
     ("/MapImages",            "wwwroot/img/maps"),
     ("/Icons",                "wwwroot/img/icons"),
-    ("/MapNoOverlay",         "wwwroot"),
-    ("/MapNoOverlay/Icons",   "wwwroot/img/icons"),
-    ("/MapNoOverlay/Data",    "wwwroot/databases"),
     ("/Map",                  "wwwroot"),
     ("/Map/Icons",            "wwwroot/img/icons"),
     ("/Map/Data",             "wwwroot/databases"),
@@ -87,8 +84,12 @@ foreach (var (requestPath, physicalPath) in aliases)
         app.UseStaticFileAlias(requestPath, absolute, provider);
 }
 
+// /MapNoOverlay is the old URL of /Map?overlay=false. 302 rather than 301,
+// which browsers cache for good. Browsers keep the #/x/y/z coordinates across
+// the redirect.
 var rewriteOptions = new RewriteOptions()
-    .AddRedirect(@"^Minescape/MapNoOverlay/?$", "MapNoOverlay", 301)
+    .AddRedirect(@"^Minescape/MapNoOverlay/?$", "Map?overlay=false", 301)
+    .AddRedirect(@"^MapNoOverlay/?$", "Map?overlay=false", 302)
     .AddRedirect(@"^Minescape/Map/?$", "Map", 301);
 
 app.UseRewriter(rewriteOptions);

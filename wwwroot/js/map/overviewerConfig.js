@@ -28,7 +28,7 @@ var overviewerConfig = {
     "map": {
         "debug": false,
         "cacheTag": "simuciokas.uk",
-        "hideLayerControl": true,
+        // Set from /Map?overlay=false by init-map.js.
         "hideOverlayControl": false
     },
     "tilesets": [

@@ -348,4 +348,89 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
         Assert.True(probe.GetProperty("groupCount").GetInt32() > 0, "no marker_groups were created");
         Assert.True(probe.GetProperty("domMarkerCount").GetInt32() > 0, "no .ov-marker elements in the DOM");
     }
+
+    private const string MapCoords = "#/-1155/70/373/-2/minescape/minescape";
+
+    private static async Task OpenMapAsync(IPage page, string url)
+    {
+        await page.GotoAsync(url, new() { WaitUntil = WaitUntilState.NetworkIdle, Timeout = 30_000 });
+        await page.WaitForFunctionAsync("() => window.overviewer?.util?.isReady === true");
+    }
+
+    // Display names of the categories currently drawn on the map.
+    private static Task<string[]> ShownCategoriesAsync(IPage page) =>
+        page.EvaluateAsync<string[]>(@"() => {
+            const groups = overviewer.current_layer.minescape.tileSetConfig.marker_groups;
+            return Object.keys(groups).filter(name => overviewer.map.hasLayer(groups[name]));
+        }");
+
+    [Fact]
+    public async Task Map_WithPanel_StartsWithEveryCategory_AndTogglesAll()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+
+        // Coordinates in the URL must not hide the panel on /Map.
+        await OpenMapAsync(page, "/Map" + MapCoords);
+
+        var allCategories = await page.EvaluateAsync<string[]>("() => markers.minescape.map(m => m.displayName)");
+        var toggle = page.Locator(".ov-toggle-all");
+        await Expect(toggle).ToBeVisibleAsync();
+        await Expect(toggle).ToHaveTextAsync("Deselect all");
+        Assert.Equal(allCategories.OrderBy(n => n), (await ShownCategoriesAsync(page)).OrderBy(n => n));
+
+        await toggle.ClickAsync();
+        await Expect(toggle).ToHaveTextAsync("Select all");
+        Assert.Empty(await ShownCategoriesAsync(page));
+        await Expect(page.Locator(".leaflet-control-layers-overlays input:checked")).ToHaveCountAsync(0);
+
+        await toggle.ClickAsync();
+        await Expect(toggle).ToHaveTextAsync("Deselect all");
+        Assert.Equal(allCategories.Length, (await ShownCategoriesAsync(page)).Length);
+        await Expect(page.Locator(".leaflet-control-layers-overlays input:checked")).ToHaveCountAsync(allCategories.Length);
+    }
+
+    [Fact]
+    public async Task Map_WithoutPanel_ShowsOnlyFlaggedCategories()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+
+        // A category without showWithoutOverlay: it belongs on /Map only.
+        await ctx.RouteAsync("**/databases/map/markers.js*", async route =>
+        {
+            var original = await route.FetchAsync();
+            var body = await original.TextAsync() +
+                "\nmarkers.minescape.push({ groupName: 'teleportsGlory', displayName: 'Unflagged Test', icon: 'icons/beacon.png', createInfoWindow: true });\n";
+            await route.FulfillAsync(new() { Response = original, Body = body });
+        });
+
+        await OpenMapAsync(page, "/Map?overlay=false" + MapCoords);
+
+        await Expect(page.Locator(".leaflet-control-layers:visible")).ToHaveCountAsync(0);
+        var flagged = await page.EvaluateAsync<string[]>(
+            "() => markers.minescape.filter(m => m.showWithoutOverlay === true).map(m => m.displayName)");
+        Assert.Contains("Teleports Cape", flagged);
+        Assert.Equal(flagged.OrderBy(n => n), (await ShownCategoriesAsync(page)).OrderBy(n => n));
+
+        await OpenMapAsync(page, "/Map");
+        Assert.Contains("Unflagged Test", await ShownCategoriesAsync(page));
+    }
+
+    [Fact]
+    public async Task MapNoOverlay_RedirectsToMapWithoutPanel_KeepingCoordinates()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+
+        await OpenMapAsync(page, "/MapNoOverlay/" + MapCoords);
+
+        // Overviewer rewrites the hash on load (same spot, re-projected at y=64),
+        // so check its shape and that the location pin it drops from the hash exists.
+        Assert.Matches(@"/Map\?overlay=false#/-?\d+/\d+/-?\d+/", page.Url);
+        Assert.True(await page.EvaluateAsync<bool>("() => !!overviewer.collections.locationMarker"),
+            "no location marker, so the #/x/y/z coordinates were lost in the redirect");
+        await Expect(page.Locator(".leaflet-control-layers:visible")).ToHaveCountAsync(0);
+    }
+
 }
