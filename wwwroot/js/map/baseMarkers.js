@@ -1,5 +1,11 @@
 // if you wants signs, please see genPOI.py
-overviewer.util.injectMarkerScript('data/map/markersDB.js');
-overviewer.util.injectMarkerScript('data/map/markers.js');
-overviewer.util.injectMarkerScript('data/map/regions.js');
+// The page puts the data URLs on this script tag with a content-hash ?v= (the
+// same stamp asp-append-version adds), so an edited marker file gets past the
+// browser and Cloudflare caches.
+{
+    const urls = document.currentScript.dataset;
+    overviewer.util.injectMarkerScript(urls.markersDb);
+    overviewer.util.injectMarkerScript(urls.markers);
+    overviewer.util.injectMarkerScript(urls.regions);
+}
 overviewer.collections.haveSigns = true;

@@ -15,7 +15,7 @@ The `<head>` scripts (all `defer`, all `asp-append-version="true"`):
 2. `leaflet.js`
 3. `overviewerConfig.js` — defines `overviewerConfig` global with tileset configs
 4. `overviewer.js` — defines `overviewer.util.initialize`, `injectMarkerScript`, etc.
-5. `baseMarkers.js` — calls `overviewer.util.injectMarkerScript('data/map/markersDB.js')` (and `markers.js`, `regions.js`)
+5. `baseMarkers.js` — calls `overviewer.util.injectMarkerScript(...)` for `markersDB.js`, `markers.js` and `regions.js`. The URLs come from `data-markers-db` / `data-markers` / `data-regions` on its own `<script>` tag, which the page fills via `IFileVersionProvider` with a content-hash `?v=`, so an edited marker file isn't served stale from the browser or Cloudflare cache. Marker groups are keyed by `groupName` from `markers.js`; a duplicated key in `markersDB.js` silently replaces the earlier group.
 6. `labels.js`
 7. `MovingMarker.js`
 8. `init-map.js` (or `init-map-no-overlay.js` on the no-overlay page) — the per-page bootstrap, extracted out of inline `<script>` so the strict CSP (`script-src 'self'`) doesn't block it. See "Critical timing detail" below for what's inside.
@@ -29,9 +29,9 @@ Static data files (markers, tiles) live under `wwwroot/databases/map/` and are m
 `baseMarkers.js` runs at module load (after all `defer` scripts finish) and calls:
 
 ```js
-overviewer.util.injectMarkerScript('data/map/markersDB.js');
-overviewer.util.injectMarkerScript('data/map/markers.js');
-overviewer.util.injectMarkerScript('data/map/regions.js');
+overviewer.util.injectMarkerScript(urls.markersDb);   // /databases/map/markersDB.js?v=<hash>
+overviewer.util.injectMarkerScript(urls.markers);
+overviewer.util.injectMarkerScript(urls.regions);
 ```
 
 `injectMarkerScript` dynamically creates `<script>` elements with `async = false` and appends them. These execute AFTER all `defer` scripts AND AFTER `DOMContentLoaded`, but **delay the `window.load` event** until they finish (per the HTML spec — dynamically-inserted scripts with `async=false` are added to the document's in-order list, which delays `load`).
