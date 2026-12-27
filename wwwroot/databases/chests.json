@@ -32,7 +32,7 @@
   "I watch magical doors come alive.": {
     "id": "",
     "location": "-872, 37, -467",
-    "tip": "Falador"
+    "tip": "Falador (underground)"
   },
   "In this ancient source of drinking water, druids neglected me over the ages.": {
     "id": "",
@@ -52,7 +52,7 @@
   "Through the dungeon you must travel, to find a statue among the waters.": {
     "id": "",
     "location": "-1267, 50, -397",
-    "tip": "Taverley"
+    "tip": "Taverley (underground)"
   },
   "You can find me camping on top of a big mountain, in a red tent for some warmth next to my brothers.": {
     "id": "",
@@ -122,7 +122,7 @@
   "In the deep underground, below the yew of ye' olde town. I hid in the sewer, just out of reach.": {
     "id": "",
     "location": "-616, 56, -668",
-    "tip": "Edgeville"
+    "tip": "Edgeville (underground)"
   },
   "Only a crane could have brought me up this high.": {
     "id": "",
@@ -222,7 +222,7 @@
   "Turtle turtle in the river, turtle turtle now you're stuck.": {
     "id": "",
     "location": "-494, 69, -218",
-    "tip": "Skills Necklate to Champion's Guild"
+    "tip": "Skills Necklace to Champion's Guild"
   },
   "What are these floating magical boxes around me?": {
     "id": "",
@@ -242,7 +242,7 @@
   "Deep under the ground on top of ice, I can see people run the opposite way as they fall down onto an Agility Course.": {
     "id": "",
     "location": "-962, 27, 338",
-    "tip": "Port Sarim"
+    "tip": "Port Sarim (underground)"
   },
   "Do you really want to pass over me? I mean, those people are pretty wild.": {
     "id": "",
@@ -262,7 +262,7 @@
   "I used to see people mine coal here. They moved somewhere else.": {
     "id": "",
     "location": "-179, 68, -296",
-    "tip": "Skills Necklate to Champion's Guild"
+    "tip": "Skills Necklace to Champion's Guild"
   },
   "I watch those who were arrested for breaking into a nearby church.": {
     "id": "",
@@ -317,7 +317,7 @@
   "A fishermans dream to have a bank close.": {
     "id": "",
     "location": "-2233, 68, -476",
-    "tip": "Skills Necklate to Fishing Guild"
+    "tip": "Skills Necklace to Fishing Guild"
   },
   "A lonely tree beyond a beacon, but you will find a treasure for a reason. Looking for a mountain, here is where I remain.": {
     "id": "",

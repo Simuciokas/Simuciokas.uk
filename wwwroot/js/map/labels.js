@@ -34,7 +34,8 @@ function labelHtml(title, fontsize, color) {
 function addLabel(name, {x, y, z}) {
 	var latLng = overviewer.util.fromWorldToLatLng(x, y, z, ovconf)
   label = new L.DivIcon({iconSize:[0,0], className:'wcLabel', html: labelHtml(name, '12', '#c4c2c2')});
-  l = L.marker(latLng, {icon:label, zIndexOffset:0});
+  // Not interactive: a label's box is far wider than its text and lies over the pins.
+  l = L.marker(latLng, {icon:label, pane:'labels', interactive:false});
   l.addTo(overviewer.map);
 	locationLabels.push(l);
 }
@@ -42,6 +43,7 @@ function addLabel(name, {x, y, z}) {
 function initLocationLabels() {
 	ovconf = overviewer.current_layer[overviewer.current_world].tileSetConfig;
 	if (!ovconf.hideLabels) {
+		overviewer.map.createPane('labels');
 		$.get('/data/map/labels.json', (data, error) => {
 			if (data) {
 				data.forEach(d => addLabel(d.name, d.location))

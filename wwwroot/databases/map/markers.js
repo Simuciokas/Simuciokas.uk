@@ -7,112 +7,112 @@ var markers = {
         {
             "groupName": "beacons",
             "displayName": "Beacons",
-            "icon": "icons/beacon.png",
+            "icon": "icons/pins/beacon.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
         },
         {
             "groupName": "teleportsGlory",
             "displayName": "Teleports Glory",
-            "icon": "icons/glory.png",
+            "icon": "icons/pins/glory.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
         },
         {
             "groupName": "teleportsGames",
             "displayName": "Teleports Games",
-            "icon": "icons/games.png",
+            "icon": "icons/pins/games.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
         },
         {
             "groupName": "teleportsDueling",
             "displayName": "Teleports Dueling",
-            "icon": "icons/dueling.png",
+            "icon": "icons/pins/dueling.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
         },
         {
             "groupName": "teleportsSkills",
             "displayName": "Teleports Skills",
-            "icon": "icons/skills.png",
+            "icon": "icons/pins/skills.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
         },
         {
             "groupName": "teleportsMagic",
             "displayName": "Teleports Magic",
-            "icon": "icons/tablet.png",
+            "icon": "icons/pins/magic.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
         },
         {
             "groupName": "teleportsFairy",
             "displayName": "Teleports Fairy",
-            "icon": "icons/fairy4.png",
+            "icon": "icons/pins/fairy.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
         },
         {
             "groupName": "teleportsClue",
             "displayName": "Teleports Clue",
-            "icon": "icons/Digsite_teleport.png",
+            "icon": "icons/pins/clue.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
         },
         {
             "groupName": "teleportsIsland",
             "displayName": "Teleports Island",
-            "icon": "icons/island.png",
+            "icon": "icons/pins/island.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
         },
         {
             "groupName": "teleportsCanoe",
             "displayName": "Teleports Canoe",
-            "icon": "icons/canoe.png",
+            "icon": "icons/pins/canoe.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
         },
         {
             "groupName": "teleportsGlider",
             "displayName": "Teleports Glider",
-            "icon": "icons/glider.png",
+            "icon": "icons/pins/glider.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
         },
         {
             "groupName": "teleportsAnchor",
             "displayName": "Teleports Anchor",
-            "icon": "icons/home2.png",
+            "icon": "icons/pins/anchor.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
         },
         {
             "groupName": "teleportsTree",
             "displayName": "Teleports Tree",
-            "icon": "icons/tree.png",
+            "icon": "icons/pins/tree.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
         },
         {
             "groupName": "teleportsCape",
             "displayName": "Teleports Cape",
-            "icon": "icons/Max_cape.png",
+            "icon": "icons/pins/cape.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
         },
         {
             "groupName": "teleportsCharter",
             "displayName": "Teleports Charter",
-            "icon": "icons/charter.png",
+            "icon": "icons/pins/charter.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
         },
         {
             "groupName": "teleportsAbyss",
             "displayName": "Teleports Abyss",
-            "icon": "icons/Rune_essence.png",
+            "icon": "icons/pins/abyss.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
         }

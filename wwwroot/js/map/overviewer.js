@@ -268,9 +268,6 @@ overviewer.util = {
                                 lyr.tileSetConfig.marker_groups[marker_group].remove();
                             }
                         }
-                        if (lyr.tileSetConfig.markerCtrl) {
-                            lyr.tileSetConfig.markerCtrl.remove();
-                        }
                     }
 
                     for (var tset_name in overviewer.collections.overlays[world_name]) {
@@ -330,12 +327,10 @@ overviewer.util = {
                         { animate: false });
             }
 
-            // before updating the current_layer, remove the marker control, if it exists
+            // before updating the current_layer, remove its pins
             if (overviewer.current_world && overviewer.current_layer[overviewer.current_world]) {
                 let tsc = overviewer.current_layer[overviewer.current_world].tileSetConfig;
 
-                if (tsc.markerCtrl)
-                    tsc.markerCtrl.remove();
                 if (tsc.marker_groups) {
                     for (var marker_group in tsc.marker_groups) {
                         tsc.marker_groups[marker_group].remove();
@@ -379,12 +374,6 @@ overviewer.util = {
                 overviewer.collections.spawnMarker = null;
             }
 
-            // reset the markers control with the markers for this layer
-            if (ovconf.marker_groups) {
-                ovconf.markerCtrl = L.control.layers(
-                        [],
-                        ovconf.marker_groups, {collapsed: false}).addTo(overviewer.map);
-            }
             for (var marker_group in ovconf.marker_groups) {
                 var mg = ovconf.marker_groups[marker_group];
                 if (mg.options.default_checked) {
@@ -392,7 +381,7 @@ overviewer.util = {
                 }
             }
             if (ovconf.marker_groups) {
-                overviewer.util.addToggleAllButton(ovconf.markerCtrl, ovconf.marker_groups);
+                overviewer.categoryPanel.render(ovconf.marker_groups);
             }
             // Update overlays
             for (var olw in overviewer.collections.overlays) {
@@ -474,11 +463,14 @@ overviewer.util = {
                     for (var mkidx = 0; mkidx < markers[obj.path].length; mkidx++) {
                         var marker_group = new L.layerGroup();
                         var marker_entry = markers[obj.path][mkidx];
+                        // Centred on the pin's point; a pop-up's arrow touches its top edge.
+                        var pin_box = {iconSize: [32, 32], popupAnchor: [0, -14]};
+                        var pin_icon = marker_entry.icon + '?v=' + overviewer.collections.pinIconsVersion;
                         // With the panel every category starts selected; without
                         // it, only the ones markers.js flags showWithoutOverlay.
                         var shown = !overviewerConfig.map.hideOverlayControl
                             || marker_entry.showWithoutOverlay === true;
-                        L.Util.setOptions(marker_group, {default_checked: shown});
+                        L.Util.setOptions(marker_group, {default_checked: shown, icon: pin_icon});
                         for (var dbidx = 0; dbidx < markersDB[marker_entry.groupName]?.raw.length; dbidx++) {
                             var db = markersDB[marker_entry.groupName].raw[dbidx];
                             /*if(db.text == "Praying stand") {
@@ -490,21 +482,24 @@ overviewer.util = {
                             } else if (marker_entry.displayName == "Runecrafting altars") {
                               var icon =  L.divIcon({html: `<a style="color: #f3f577">${db.text}</a>`});
                             } */ else {
-                              var icon =  L.divIcon({html: `<img class="ov-marker" alt="${db.text}" src="${marker_entry.icon}">`});
+                              var icon =  L.divIcon({...pin_box, html: `<img class="ov-marker" alt="${db.text}" src="${pin_icon}">`});
                             }
                             var latlng = overviewer.util.fromWorldToLatLng(db.x, db.y, db.z, obj);
                             var m_icon;
                             if (db.icon != undefined) {
-                                m_icon = L.divIcon({html: `<img class="ov-marker" src="${db.icon}">`});
+                                m_icon = L.divIcon({...pin_box, html: `<img class="ov-marker" src="${db.icon}">`});
                             } else {
                                 m_icon = icon;
                             }
                             // pin: what the right-click menu (context-menu.js) shows and reports.
                             let new_marker = new L.marker(latlng, {icon: m_icon, title: db.hovertext, pin: {
                                 text: db.text,
-                                icon: db.icon || marker_entry.icon,
+                                icon: db.icon || pin_icon,
                                 category: marker_entry.displayName,
                                 groupName: marker_entry.groupName,
+                                route: db.route,
+                                goesTo: db.goesTo,
+                                oneWayRoute: db.oneWayRoute,
                                 x: db.x, y: db.y, z: db.z,
                             }});
                             if (marker_entry.createInfoWindow) {
@@ -945,40 +940,5 @@ overviewer.util = {
             }
         }
         return false;
-    },
-    /**
-     * Puts a "Select all" / "Deselect all" button above the category
-     * checkboxes. It sits outside the control's overlays list because Leaflet
-     * rebuilds that list whenever a layer is added or removed.
-     */
-    'addToggleAllButton': function(ctrl, groups) {
-        var list = ctrl.getContainer().querySelector('.leaflet-control-layers-list');
-        var button = L.DomUtil.create('button', 'ov-toggle-all');
-        button.type = 'button';
-        list.insertBefore(button, list.firstChild);
-
-        var all = Object.values(groups);
-        var allShown = function() {
-            return all.every(function(g) { return overviewer.map.hasLayer(g); });
-        };
-        var refresh = function() {
-            button.textContent = allShown() ? 'Deselect all' : 'Select all';
-        };
-        L.DomEvent.disableClickPropagation(button);
-        L.DomEvent.on(button, 'click', function() {
-            var show = !allShown();
-            all.forEach(function(g) {
-                if (show) g.addTo(overviewer.map); else g.remove();
-            });
-            refresh();
-        });
-
-        // The control is rebuilt on every base-layer change; keep one listener.
-        if (overviewer.util.toggleAllRefresh) {
-            overviewer.map.off('overlayadd overlayremove', overviewer.util.toggleAllRefresh);
-        }
-        overviewer.util.toggleAllRefresh = refresh;
-        overviewer.map.on('overlayadd overlayremove', refresh);
-        refresh();
     }
 };

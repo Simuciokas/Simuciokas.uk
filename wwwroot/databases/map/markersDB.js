@@ -853,8 +853,8 @@ var markersDB = {
                 "x": -1464,
                 "y": 50,
                 "z": -548,
-                "text": "Taverley Maze's beacon",
-                "hovertext": "Taverley Maze's beacon"
+                "text": "Taverley Maze's beacon (underground)",
+                "hovertext": "Taverley Maze's beacon (underground)"
             },
             {
                 "x": -654,
@@ -957,29 +957,29 @@ var markersDB = {
                 "x": -68,
                 "y": 67,
                 "z": 440,
-                "text": "Al-Kharid",
-                "hovertext": "Al-Kharid"
+                "text": "Glory Amulet to Al-Kharid",
+                "hovertext": "Glory Amulet to Al-Kharid"
             },
             {
                 "x": -771,
                 "y": 69,
                 "z": 89,
-                "text": "Draynor",
-                "hovertext": "Draynor"
+                "text": "Glory Amulet to Draynor",
+                "hovertext": "Glory Amulet to Draynor"
             },
             {
                 "x": -740,
                 "y": 69,
                 "z": -646,
-                "text": "Edgeville",
-                "hovertext": "Edgeville"
+                "text": "Glory Amulet to Edgeville",
+                "hovertext": "Glory Amulet to Edgeville"
             },
             {
                 "x": -1277,
                 "y": 69,
                 "z": 314,
-                "text": "Karamja",
-                "hovertext": "Karamja"
+                "text": "Glory Amulet to Karamja",
+                "hovertext": "Glory Amulet to Karamja"
             }
         ],
         "name": "Teleports Glory"
@@ -991,36 +991,36 @@ var markersDB = {
                 "x": -1808,
                 "y": 82,
                 "z": 157,
-                "text": "Agility",
-                "hovertext": "Agility"
+                "text": "Games Necklace to Agility",
+                "hovertext": "Games Necklace to Agility"
             },
             {
                 "x": 626,
                 "y": 73,
                 "z": -108,
-                "text": "Barrows",
-                "hovertext": "Barrows"
+                "text": "Games Necklace to Barrows",
+                "hovertext": "Games Necklace to Barrows"
             },
             {
                 "x": -1507,
                 "y": 54,
                 "z": 71,
-                "text": "Cave of Ordeals",
-                "hovertext": "Cave of Ordeals"
+                "text": "Games Necklace to Cave of Ordeals",
+                "hovertext": "Games Necklace to Cave of Ordeals"
             },
             {
                 "x": -986,
                 "y": 73,
                 "z": -1754,
-                "text": "King Black Dragon's lair",
-                "hovertext": "King Black Dragon's lair"
+                "text": "Games Necklace to King Black Dragon's lair",
+                "hovertext": "Games Necklace to King Black Dragon's lair"
             },
             {
                 "x": -1371,
                 "y": 79,
                 "z": -840,
-                "text": "Warrior's guild",
-                "hovertext": "Warrior's guild"
+                "text": "Games Necklace to Warrior's guild",
+                "hovertext": "Games Necklace to Warrior's guild"
             }
         ],
         "name": "Teleports Games"
@@ -1032,15 +1032,15 @@ var markersDB = {
                 "x": 66,
                 "y": 70,
                 "z": 95,
-                "text": "Duel Arena",
-                "hovertext": "Duel Arena"
+                "text": "Ring of Dueling to Duel Arena",
+                "hovertext": "Ring of Dueling to Duel Arena"
             },
             {
                 "x": -2718,
                 "y": 74,
                 "z": 586,
-                "text": "Castle Wars",
-                "hovertext": "Castle Wars"
+                "text": "Ring of Dueling to Castle Wars",
+                "hovertext": "Ring of Dueling to Castle Wars"
             }
         ],
         "name": "Teleports Dueling"
@@ -1052,57 +1052,57 @@ var markersDB = {
                 "x": -404,
                 "y": 70,
                 "z": -243,
-                "text": "Champions Guild",
-                "hovertext": "Champions Guild"
+                "text": "Skills Necklace to Champions Guild",
+                "hovertext": "Skills Necklace to Champions Guild"
             },
             {
                 "x": -591,
                 "y": 70,
                 "z": -507,
-                "text": "Cooking Guild",
-                "hovertext": "Cooking Guild"
+                "text": "Skills Necklace to Cooking Guild",
+                "hovertext": "Skills Necklace to Cooking Guild"
             },
             {
                 "x": -1210,
                 "y": 69,
                 "z": -24,
-                "text": "Crafting Guild",
-                "hovertext": "Crafting Guild"
+                "text": "Skills Necklace to Crafting Guild",
+                "hovertext": "Skills Necklace to Crafting Guild"
             },
             {
                 "x": -2101,
                 "y": 73,
                 "z": -392,
-                "text": "Fishing Guild",
-                "hovertext": "Fishing Guild"
+                "text": "Skills Necklace to Fishing Guild",
+                "hovertext": "Skills Necklace to Fishing Guild"
             },
             {
                 "x": -2342,
                 "y": 73,
                 "z": 589,
-                "text": "Magic Guild",
-                "hovertext": "Magic Guild"
+                "text": "Skills Necklace to Magic Guild",
+                "hovertext": "Skills Necklace to Magic Guild"
             },
             {
                 "x": -948,
                 "y": 69,
                 "z": -178,
-                "text": "Mining Guild",
-                "hovertext": "Mining Guild"
+                "text": "Skills Necklace to Mining Guild",
+                "hovertext": "Skills Necklace to Mining Guild"
             },
             {
                 "x": -1996,
                 "y": 73,
                 "z": -518,
-                "text": "Ranged Guild",
-                "hovertext": "Ranged Guild"
+                "text": "Skills Necklace to Ranged Guild",
+                "hovertext": "Skills Necklace to Ranged Guild"
             },
             {
                 "x": -1371,
                 "y": 79,
                 "z": -840,
-                "text": "Warrior Guild",
-                "hovertext": "Warrior Guild"
+                "text": "Skills Necklace to Warrior Guild",
+                "hovertext": "Skills Necklace to Warrior Guild"
             }
         ],
         "name": "Teleports Skills"
@@ -1114,85 +1114,85 @@ var markersDB = {
                 "x": -751,
                 "y": 69,
                 "z": -665,
-                "text": "Edgeville",
-                "hovertext": "Edgeville"
+                "text": "Teleport Tablet to Edgeville",
+                "hovertext": "Teleport Tablet to Edgeville"
             },
             {
                 "x": -336,
                 "y": 69,
                 "z": 180,
-                "text": "Lumbridge",
-                "hovertext": "Lumbridge"
+                "text": "Teleport Tablet to Lumbridge",
+                "hovertext": "Teleport Tablet to Lumbridge"
             },
             {
                 "x": -367,
                 "y": 70,
                 "z": -454,
-                "text": "Varrock",
-                "hovertext": "Varrock"
+                "text": "Teleport Tablet to Varrock",
+                "hovertext": "Teleport Tablet to Varrock"
             },
             {
                 "x": -1738,
                 "y": 69,
                 "z": -631,
-                "text": "Camelot's castle",
-                "hovertext": "Camelot's castle"
+                "text": "Teleport Tablet to Camelot's castle",
+                "hovertext": "Teleport Tablet to Camelot's castle"
             },
             {
                 "x": -1123,
                 "y": 69,
                 "z": -306,
-                "text": "Falador",
-                "hovertext": "Falador"
+                "text": "Teleport Tablet to Falador",
+                "hovertext": "Teleport Tablet to Falador"
             },
             {
                 "x": -1371,
                 "y": 78,
                 "z": -440,
-                "text": "Taverley",
-                "hovertext": "Taverley"
+                "text": "Teleport Tablet to Taverley",
+                "hovertext": "Teleport Tablet to Taverley"
             },
             {
                 "x": -1286,
                 "y": 131,
                 "z": -1237,
-                "text": "Trollheim",
-                "hovertext": "Trollheim"
+                "text": "Teleport Tablet to Trollheim",
+                "hovertext": "Teleport Tablet to Trollheim"
             },
             {
                 "x": -491,
                 "y": 73,
                 "z": -634,
-                "text": "Canifis",
-                "hovertext": "Canifis"
+                "text": "Teleport Tablet to Canifis",
+                "hovertext": "Teleport Tablet to Canifis"
             },
             {
                 "x": -2448,
                 "y": 74,
                 "z": 502,
-                "text": "Watch Tower",
-                "hovertext": "Watch Tower"
+                "text": "Teleport Tablet to Watch Tower",
+                "hovertext": "Teleport Tablet to Watch Tower"
             },
             {
                 "x": -1533,
                 "y": 71,
                 "z": -201,
-                "text": "Entrana",
-                "hovertext": "Entrana"
+                "text": "Teleport Tablet to Entrana",
+                "hovertext": "Teleport Tablet to Entrana"
             },
             {
                 "x": -1455,
                 "y": 68,
                 "z": 92,
-                "text": "Crandor",
-                "hovertext": "Crandor"
+                "text": "Teleport Tablet to Crandor",
+                "hovertext": "Teleport Tablet to Crandor"
             },
             {
                 "x": -3123,
                 "y": 118,
                 "z": -669,
-                "text": "Eagle's peak",
-                "hovertext": "Eagle's peak"
+                "text": "Teleport Tablet to Eagle's peak",
+                "hovertext": "Teleport Tablet to Eagle's peak"
             }
         ],
         "name": "Teleports Magic"
@@ -1254,7 +1254,7 @@ var markersDB = {
                 "y": 73,
                 "z": -636,
                 "text": "ALS MC Grubor's wood ",
-                "hovertext": "ALS MC Grubor'S wood "
+                "hovertext": "ALS MC Grubor's wood "
             },
             {
                 "x": -3681,
@@ -1281,8 +1281,8 @@ var markersDB = {
                 "x": -1381,
                 "y": 8,
                 "z": 212,
-                "text": "BLP mor ul rek",
-                "hovertext": "BLP mor ul rek"
+                "text": "BLP mor ul rek (underground)",
+                "hovertext": "BLP mor ul rek (underground)"
             },
             {
                 "x": -1846,
@@ -1378,64 +1378,64 @@ var markersDB = {
                 "x": -50,
                 "y": 72,
                 "z": -631,
-                "text": "Lumberyard",
-                "hovertext": "Lumberyard"
+                "text": "Teleport Scroll to Lumberyard",
+                "hovertext": "Teleport Scroll to Lumberyard"
             },
             {
                 "x": 279,
                 "y": 69,
                 "z": 1113,
-                "text": "Nardah",
-                "hovertext": "Nardah"
+                "text": "Teleport Scroll to Nardah",
+                "hovertext": "Teleport Scroll to Nardah"
             },
             {
                 "x": 441,
                 "y": 72,
                 "z": -31,
-                "text": "Mort'ton",
-                "hovertext": "Mort'ton"
+                "text": "Teleport Scroll to Mort'ton",
+                "hovertext": "Teleport Scroll to Mort'ton"
             },
             {
                 "x": -2323,
                 "y": 82,
                 "z": 1079,
-                "text": "Feldip Hills",
-                "hovertext": "Feldip Hills"
+                "text": "Teleport Scroll to Feldip Hills",
+                "hovertext": "Teleport Scroll to Feldip Hills"
             },
             {
                 "x": -3519,
                 "y": 75,
                 "z": 66,
-                "text": "Iorwerth Camp",
-                "hovertext": "Iorwerth Camp"
+                "text": "Teleport Scroll to Iorwerth Camp",
+                "hovertext": "Teleport Scroll to Iorwerth Camp"
             },
             {
                 "x": -3129,
                 "y": 71,
                 "z": -1251,
-                "text": "Piscatoris",
-                "hovertext": "Piscatoris"
+                "text": "Teleport Scroll to Piscatoris",
+                "hovertext": "Teleport Scroll to Piscatoris"
             },
             {
                 "x": 1497,
                 "y": 69,
                 "z": 919,
-                "text": "Mos Le'harmless",
-                "hovertext": "Mos Le'harmless"
+                "text": "Teleport Scroll to Mos Le'harmless",
+                "hovertext": "Teleport Scroll to Mos Le'harmless"
             },
             {
                 "x": -22,
                 "y": 69,
                 "z": -322,
-                "text": "Digsite",
-                "hovertext": "Digsite"
+                "text": "Teleport Scroll to Digsite",
+                "hovertext": "Teleport Scroll to Digsite"
             },
             {
                 "x": -1684,
                 "y": 73,
                 "z": 662,
-                "text": "Tai Bwo Wannai",
-                "hovertext": "Tai Bwo Wannai"
+                "text": "Teleport Scroll to Tai Bwo Wannai",
+                "hovertext": "Teleport Scroll to Tai Bwo Wannai"
             }
         ],
         "name": "Teleports Clue"
@@ -1447,43 +1447,43 @@ var markersDB = {
                 "x": -2029,
                 "y": 70,
                 "z": -1028,
-                "text": "Rellekka",
-                "hovertext": "Rellekka"
+                "text": "Rellekka Island",
+                "hovertext": "Rellekka Island"
             },
             {
                 "x": -1748,
                 "y": 73,
                 "z": 295,
-                "text": "Brimhaven",
-                "hovertext": "Brimhaven"
+                "text": "Brimhaven Island",
+                "hovertext": "Brimhaven Island"
             },
             {
                 "x": 40,
                 "y": 73,
                 "z": 847,
-                "text": "Pollnivneach",
-                "hovertext": "Pollnivneach"
+                "text": "Pollnivneach Island",
+                "hovertext": "Pollnivneach Island"
             },
             {
                 "x": -1166,
                 "y": 69,
                 "z": 168,
-                "text": "Rimmington",
-                "hovertext": "Rimmington"
+                "text": "Rimmington Island",
+                "hovertext": "Rimmington Island"
             },
             {
                 "x": -1370,
                 "y": 78,
                 "z": -523,
-                "text": "Taverley",
-                "hovertext": "Taverley"
+                "text": "Taverley Island",
+                "hovertext": "Taverley Island"
             },
             {
                 "x": -2452,
                 "y": 74,
                 "z": 559,
-                "text": "Yanille",
-                "hovertext": "Yanille"
+                "text": "Yanille Island",
+                "hovertext": "Yanille Island"
             }
         ],
         "name": "Teleports Island"
@@ -1496,35 +1496,40 @@ var markersDB = {
                 "y": 67,
                 "z": 141,
                 "text": "Lumbridge",
-                "hovertext": "Lumbridge"
+                "hovertext": "Lumbridge",
+                "oneWayRoute": "canoes"
             },
             {
                 "x": -428,
                 "y": 67,
                 "z": -201,
                 "text": "Champion Guild",
-                "hovertext": "Champion Guild"
+                "hovertext": "Champion Guild",
+                "oneWayRoute": "canoes"
             },
             {
                 "x": -678,
                 "y": 67,
                 "z": -385,
                 "text": "Barbarian Village",
-                "hovertext": "Barbarian Village"
+                "hovertext": "Barbarian Village",
+                "oneWayRoute": "canoes"
             },
             {
                 "x": -697,
                 "y": 67,
                 "z": -602,
                 "text": "Edgeville",
-                "hovertext": "Edgeville"
+                "hovertext": "Edgeville",
+                "oneWayRoute": "canoes"
             },
             {
                 "x": -687,
                 "y": 68,
                 "z": -836,
                 "text": "Wilderness Moss Giants",
-                "hovertext": "Wilderness Moss Giants"
+                "hovertext": "Wilderness Moss Giants",
+                "oneWayRoute": "canoes"
             }
         ],
         "name": "Teleports Canoe"
@@ -1537,49 +1542,56 @@ var markersDB = {
                 "y": 71,
                 "z": 143,
                 "text": "Al-Kharid (Kar-Hewo)",
-                "hovertext": "Al-Kharid (Kar-Hewo)"
+                "hovertext": "Al-Kharid (Kar-Hewo)",
+                "route": "gliders"
             },
             {
                 "x": -1256,
                 "y": 71,
                 "z": 676,
                 "text": "Karamja jungle (Gandius)",
-                "hovertext": "Karamja jungle (Gandius)"
+                "hovertext": "Karamja jungle (Gandius)",
+                "route": "gliders"
             },
             {
                 "x": -1984,
                 "y": 73,
                 "z": 1584,
                 "text": "Northwest Ape Atoll (Ookookolly Undri)",
-                "hovertext": "Northwest Ape Atoll (Ookookolly Undri)"
+                "hovertext": "Northwest Ape Atoll (Ookookolly Undri)",
+                "route": "gliders"
             },
             {
                 "x": -2392,
                 "y": 79,
                 "z": 1020,
                 "text": "Feldip Hunter Area (Lemantolly Undri)",
-                "hovertext": "Feldip Hunter Area (Lemantolly Undri)"
+                "hovertext": "Feldip Hunter Area (Lemantolly Undri)",
+                "route": "gliders"
             },
             {
                 "x": -2700,
                 "y": 98,
                 "z": -734,
                 "text": "Tree Gnome Stronghold (Ta Quir Priw)",
-                "hovertext": "Tree Gnome Stronghold (Ta Quir Priw)"
+                "hovertext": "Tree Gnome Stronghold (Ta Quir Priw)",
+                "route": "gliders"
             },
             {
                 "x": -1510,
                 "y": 139,
                 "z": -711,
                 "text": "White Wolf Mountain (Sindarpos)",
-                "hovertext": "White Wolf Mountain (Sindarpos)"
+                "hovertext": "White Wolf Mountain (Sindarpos)",
+                "route": "gliders"
             },
             {
                 "x": 84,
                 "y": 73,
                 "z": -375,
                 "text": "Digsite (Lemanto Andra)",
-                "hovertext": "Digsite (Lemanto Andra)"
+                "hovertext": "Digsite (Lemanto Andra)",
+                "route": "gliders"
             }
         ],
         "name": "Teleports Glider"
@@ -1591,120 +1603,120 @@ var markersDB = {
                 "x": -2461,
                 "y": 73,
                 "z": 564,
-                "text": "Yanillel",
-                "hovertext": "Yanille"
+                "text": "Respawn/Home at Yanille",
+                "hovertext": "Respawn/Home at Yanille"
             },
             {
                 "x": -337,
                 "y": 69,
                 "z": 186,
-                "text": "Lumbridge",
-                "hovertext": "Lumbridge"
+                "text": "Respawn/Home at Lumbridge",
+                "hovertext": "Respawn/Home at Lumbridge"
             },
             {
                 "x": -789,
                 "y": 69,
                 "z": -693,
-                "text": "Edgeville",
-                "hovertext": "Edgeville"
+                "text": "Respawn/Home at Edgeville",
+                "hovertext": "Respawn/Home at Edgeville"
             },
             {
                 "x": -361,
                 "y": 69,
                 "z": -302,
-                "text": "Varrock",
-                "hovertext": "Varrock"
+                "text": "Respawn/Home at Varrock",
+                "hovertext": "Respawn/Home at Varrock"
             },
             {
                 "x": -111,
                 "y": 69,
                 "z": 292,
-                "text": "Al-Kharid",
-                "hovertext": "Al-Kharid"
+                "text": "Respawn/Home at Al-Kharid",
+                "hovertext": "Respawn/Home at Al-Kharid"
             },
             {
                 "x": -1928,
                 "y": 75,
                 "z": -604,
-                "text": "Seer's village",
-                "hovertext": "Seer's village"
+                "text": "Respawn/Home at Seer's village",
+                "hovertext": "Respawn/Home at Seer's village"
             },
             {
                 "x": -996,
                 "y": 64,
                 "z": 147,
-                "text": "Port Sarim",
-                "hovertext": "Port Sarim"
+                "text": "Respawn/Home at Port Sarim",
+                "hovertext": "Respawn/Home at Port Sarim"
             },
             {
                 "x": -690,
                 "y": 64,
                 "z": -55,
-                "text": "Draynor",
-                "hovertext": "Draynor"
+                "text": "Respawn/Home at Draynor",
+                "hovertext": "Respawn/Home at Draynor"
             },
             {
                 "x": -117,
                 "y": 64,
                 "z": -376,
-                "text": "Falador",
-                "hovertext": "Falador"
+                "text": "Respawn/Home at Falador",
+                "hovertext": "Respawn/Home at Falador"
             },
             {
                 "x": -1376,
                 "y": 64,
                 "z": -485,
-                "text": "Taverley",
-                "hovertext": "Taverley"
+                "text": "Respawn/Home at Taverley",
+                "hovertext": "Respawn/Home at Taverley"
             },
             {
                 "x": -1310,
                 "y": 79,
                 "z": -849,
-                "text": "Burthrope",
-                "hovertext": "Burthrope"
+                "text": "Respawn/Home at Burthrope",
+                "hovertext": "Respawn/Home at Burthrope"
             },
             {
                 "x": -1497,
                 "y": 69,
                 "z": -488,
-                "text": "Catherby",
-                "hovertext": "Catherby"
+                "text": "Respawn/Home at Catherby",
+                "hovertext": "Respawn/Home at Catherby"
             },
             {
                 "x": -1637,
                 "y": 77,
                 "z": 285,
-                "text": "Brimhaven",
-                "hovertext": "Brimhaven"
+                "text": "Respawn/Home at Brimhaven",
+                "hovertext": "Respawn/Home at Brimhaven"
             },
             {
                 "x": 68,
                 "y": 64,
                 "z": 947,
-                "text": "Pollnivneach",
-                "hovertext": "Pollnivneach"
+                "text": "Respawn/Home at Pollnivneach",
+                "hovertext": "Respawn/Home at Pollnivneach"
             },
             {
                 "x": -2240,
                 "y": 64,
                 "z": -80,
-                "text": "Ardougne",
-                "hovertext": "Ardougne"
+                "text": "Respawn/Home at Ardougne",
+                "hovertext": "Respawn/Home at Ardougne"
             },
             {
                 "x": -2074,
                 "y": 64,
                 "z": -1093,
-                "text": "Rellekka",
-                "hovertext": "Rellekka"
+                "text": "Respawn/Home at Rellekka",
+                "hovertext": "Respawn/Home at Rellekka"
             },
             {
                 "x": 529,
                 "y": 64,
                 "z": -700,
-                "text": "Canifis",
-                "hovertext": "Canifis"
+                "text": "Respawn/Home at Canifis",
+                "hovertext": "Respawn/Home at Canifis"
             }
         ],
         "name": "Teleports Anchor"
@@ -1716,50 +1728,50 @@ var markersDB = {
                 "x": -3372,
                 "y": 85,
                 "z": -297,
-                "text": "Prifddinas",
-                "hovertext": "Prifddinas"
+                "text": "Spirit Tree to Prifddinas",
+                "hovertext": "Spirit Tree to Prifddinas"
             },
             {
                 "x": -3070,
                 "y": 71,
                 "z": 528,
-                "text": "East of poison waste",
-                "hovertext": "East of poison waste"
+                "text": "Spirit Tree to east of poison waste",
+                "hovertext": "Spirit Tree to east of poison waste"
             },
             {
                 "x": -2410,
                 "y": 76,
                 "z": 58,
-                "text": "Battlefield of khazard",
-                "hovertext": "Battlefield of khazard"
+                "text": "Spirit Tree to Battlefield of khazard",
+                "hovertext": "Spirit Tree to Battlefield of khazard"
             },
             {
                 "x": -2717,
                 "y": 74,
                 "z": -551,
-                "text": "Tree gnome stronghold",
-                "hovertext": "Tree gnome stronghold"
+                "text": "Spirit Tree to Tree gnome stronghold",
+                "hovertext": "Spirit Tree to Tree gnome stronghold"
             },
             {
                 "x": -2462,
                 "y": 73,
                 "z": 335,
-                "text": "Tree gnome village",
-                "hovertext": "Tree gnome village"
+                "text": "Spirit Tree to Tree gnome village",
+                "hovertext": "Spirit Tree to Tree gnome village"
             },
             {
                 "x": -2620,
                 "y": 76,
                 "z": 1325,
-                "text": "Feldip Hills",
-                "hovertext": "Feldip Hills"
+                "text": "Spirit Tree to Feldip Hills",
+                "hovertext": "Spirit Tree to Feldip Hills"
             },
             {
                 "x": -471,
                 "y": 69,
                 "z": -702,
-                "text": "Grand Exchange",
-                "hovertext": "Grand Exchange"
+                "text": "Spirit Tree to Grand Exchange",
+                "hovertext": "Spirit Tree to Grand Exchange"
             }
         ],
         "name": "Teleports Tree"
@@ -1772,105 +1784,120 @@ var markersDB = {
                 "y": 70,
                 "z": 373,
                 "text": "Karamja <-> Crandor",
-                "hovertext": "Karamja <-> Crandor"
+                "hovertext": "Karamja <-> Crandor",
+                "route": "karamja-crandor"
             },
             {
                 "x": -1469,
                 "y": 68,
                 "z": 131,
                 "text": "Crandor <-> Karamja",
-                "hovertext": "Crandor <-> Karamja"
+                "hovertext": "Crandor <-> Karamja",
+                "route": "karamja-crandor"
             },
             {
                 "x": -1142,
                 "y": 79,
                 "z": 410,
                 "text": "Karamja <-> Port-Sarim",
-                "hovertext": "Karamja <-> Port-Sarim"
+                "hovertext": "Karamja <-> Port-Sarim",
+                "route": "karamja-port-sarim"
             },
             {
                 "x": -933,
                 "y": 79,
                 "z": 150,
                 "text": "Port-Sarim <-> Karamja",
-                "hovertext": "Port-Sarim <-> Karamja"
+                "hovertext": "Port-Sarim <-> Karamja",
+                "route": "karamja-port-sarim"
             },
             {
                 "x": -932,
                 "y": 70,
                 "z": 252,
                 "text": "Port-Sarim Charter",
-                "hovertext": "Port-Sarim Charter"
+                "hovertext": "Port-Sarim Charter",
+                "route": "charter-ships"
             },
             {
                 "x": -1737,
                 "y": 70,
                 "z": 142,
                 "text": "Brimhaven Charter",
-                "hovertext": "Brimhaven Charter"
+                "hovertext": "Brimhaven Charter",
+                "route": "charter-ships"
             },
             {
                 "x": -1333,
                 "y": 71,
                 "z": 269,
                 "text": "Musa point Charter",
-                "hovertext": "Musa point Charter"
+                "hovertext": "Musa point Charter",
+                "route": "charter-ships"
             },
             {
                 "x": 1168,
                 "y": 71,
                 "z": -659,
                 "text": "Port Phasmatys Charter",
-                "hovertext": "Port Phasmatys Charter"
+                "hovertext": "Port Phasmatys Charter",
+                "route": "charter-ships"
             },
             {
                 "x": -1598,
                 "y": 69,
                 "z": -410,
                 "text": "Catherby Charter",
-                "hovertext": "Catherby Charter"
+                "hovertext": "Catherby Charter",
+                "route": "charter-ships"
             },
             {
                 "x": -1389,
                 "y": 72,
                 "z": -185,
                 "text": "Entrana Charter",
-                "hovertext": "Entrana Charter"
+                "hovertext": "Entrana Charter",
+                "route": "charter-ships"
             },
             {
                 "x": -2021,
                 "y": 69,
                 "z": 22,
                 "text": "East Ardougne Charter",
-                "hovertext": "East Ardougne Charter"
+                "hovertext": "East Ardougne Charter",
+                "route": "charter-ships"
             },
             {
                 "x": -1390,
                 "y": 72,
                 "z": -166,
                 "text": "Entrana <-> Crandor",
-                "hovertext": "Entrana <-> Crandor"
+                "hovertext": "Entrana <-> Crandor",
+                "route": "entrana-crandor"
             },
             {
                 "x": -1449,
                 "y": 68,
                 "z": -73,
                 "text": "Crandor <-> Entrana",
-                "hovertext": "Crandor <-> Entrana"
+                "hovertext": "Crandor <-> Entrana",
+                "route": "entrana-crandor"
             },
             {
                 "x": -904,
                 "y": 73,
                 "z": 131,
                 "text": "Port-Sarim -> Entrana",
-                "hovertext": "Port-Sarim -> Entrana"
+                "hovertext": "Port-Sarim -> Entrana (one-way)",
+                "goesTo": "Entrana <-> Crandor"
             },
             {
                 "x": -872,
                 "y": 73,
                 "z": 103,
                 "text": "Port-Sarim -> Crandor",
-                "hovertext": "Port-Sarim -> Crandor"
+                "hovertext": "Port-Sarim -> Crandor (one-way)",
+                "goesTo": "Crandor <-> Entrana"
             }
         ],
         "name": "Teleports Charter"

@@ -5,8 +5,8 @@ Read this when changing `Pages/Map/Index.cshtml` or anything under `wwwroot/js/m
 ## Anatomy
 
 One page renders a Minecraft-style tile map via [Overviewer](https://overviewer.org/) + Leaflet, in two modes:
-- `/Map` — the top-right panels are shown, every category in `markers.js` starts selected, and a "Select all" / "Deselect all" button (`overviewer.util.addToggleAllButton`) sits above the category checkboxes.
-- `/Map?overlay=false` (also `0`, `off`, `no`) — no panels (`#mcmap.no-overlay` in `overviewer.css`), and only the categories with `"showWithoutOverlay": true` in `markers.js` are drawn. A new category without the flag stays off this mode, so leave it off deliberately. The solver iframes use this mode (`_solution.js` `buildMapUrl`).
+- `/Map` — a sidebar (`category-panel.js`) floats over the map's right side with a row per category in `markers.js`, all shown at first. A click hides or shows a category; Ctrl + click or its Flash button makes its pins pulse, showing a hidden category just for that. Names starting with "Teleports " go under a "Teleports" heading without the word, the rest under "Other"; a click on a heading collapses its rows and leaves the pins as they are, and its Hide all / Show all covers just its rows (the one at the top covers every row). It starts closed on narrow screens. Opening or closing it never moves the map; what does move the map (a flash, a pop-up, connections) keeps clear of it with `coveredWidth()` and `freeView()`. Leaflet's own world selector stays hidden while there is one world (`overviewer.css`).
+- `/Map?overlay=false` (also `0`, `off`, `no`) — no sidebar (`init-map.js` keeps it hidden), and only the categories with `"showWithoutOverlay": true` in `markers.js` are drawn. A new category without the flag stays off this mode, so leave it off deliberately. The solver iframes use this mode (`_solution.js` `buildMapUrl`).
 
 `init-map.js` turns the query string into `overviewerConfig.map.hideOverlayControl`; `overviewer.js` reads that flag when it builds the marker groups. The `#/x/y/z/...` hash only positions the map. Don't tie the mode to it: the map rewrites the hash as you pan, so a reload or a shared link would switch modes. `/MapNoOverlay` and `/Minescape/MapNoOverlay` redirect to `/Map?overlay=false` (rewrite rules in `Program.cs`), and browsers carry the hash across the redirect.
 
@@ -17,18 +17,32 @@ The `<head>` scripts (all `defer`, all `asp-append-version="true"`):
 2. `leaflet.js`
 3. `overviewerConfig.js` — defines `overviewerConfig` global with tileset configs
 4. `overviewer.js` — defines `overviewer.util.initialize`, `injectMarkerScript`, etc.
-5. `baseMarkers.js` — calls `overviewer.util.injectMarkerScript(...)` for `markersDB.js`, `markers.js` and `regions.js`. The URLs come from `data-markers-db` / `data-markers` / `data-regions` on its own `<script>` tag, which the page fills via `IFileVersionProvider` with a content-hash `?v=`, so an edited marker file isn't served stale from the browser or Cloudflare cache. Marker groups are keyed by `groupName` from `markers.js`; a duplicated key in `markersDB.js` silently replaces the earlier group.
-6. `labels.js`
-7. `MovingMarker.js`
-8. `init-map.js` — the bootstrap (overlay mode from the query string, then `initialize()` on `load`), extracted out of inline `<script>` so the strict CSP (`script-src 'self'`) doesn't block it. See "Critical timing detail" below for what's inside.
+5. `category-panel.js` — the sidebar; `overviewer.js` calls its `render()` with the marker groups
+6. `baseMarkers.js` — calls `overviewer.util.injectMarkerScript(...)` for `markersDB.js`, `markers.js` and `regions.js`. The URLs come from `data-markers-db` / `data-markers` / `data-regions` on its own `<script>` tag, which the page fills via `IFileVersionProvider` with a content-hash `?v=`, so an edited marker file isn't served stale from the browser or Cloudflare cache. Marker groups are keyed by `groupName` from `markers.js`; a duplicated key in `markersDB.js` silently replaces the earlier group.
+7. `labels.js` — place names from `labels.json`. They have their own Leaflet pane (`labels`, z-index 610 in `overviewer.css`) above the pins, and aren't interactive, so a pin under a label can still be hovered and clicked.
+8. `MovingMarker.js`
+9. `pin-popup.js` — the content of the pin pop-ups: icon, name, category. Pins in `markersDB.js` with the same `"route"` are connected (charter boats, gliders): their pop-ups also list the others to jump to, and have a button that shows them with lines, everything else faded, until it is hidden or the pop-up closes. A pin with a single connection shows it as soon as its pop-up opens. A one-way boat has `"goesTo"` instead, the `text` of the pin where it lands, which gets no link back. Canoes only go downstream: pins with the same `"oneWayRoute"` lead only to those after them in the file, drawn from stop to stop, so keep them in river order. One-way lines have arrows, and the pop-up says "One-way" (or "Last stop"). The colours follow the site theme like the right-click menu's.
+10. `init-map.js` — the bootstrap (overlay mode from the query string, then `initialize()` on `load`), extracted out of inline `<script>` so the strict CSP (`script-src 'self'`) doesn't block it. See "Critical timing detail" below for what's inside.
 
 **Tile images load from `https://map.minescape.net/...`** — third-party host. The site CSP explicitly allows that origin under `img-src` (see `Helpers/SecurityHeaders.cs`). If you change the tile source, update the CSP and `Pages/Privacy.cshtml`'s third-party section.
 
 Static data files (markers, tiles) live under `wwwroot/databases/map/` and are mounted at `/Data/map/...` and `/Map/Data/map/...`. Case-insensitive on the live host. See `static-files.md`.
 
+## Pin icons
+
+Each category's icon is an SVG in `wwwroot/img/icons/pins/`, named in `markers.js`. The map requests them with a `?v=` hash of the whole folder (`PinIconsVersion` in `Pages/Map/Index.cshtml`), since Cloudflare caches them; an edited icon shows up at once. They share one style, so a new category's icon should follow it:
+
+- `width="32" height="32" viewBox="0 0 64 64"`. Pins are drawn at the image's own size, so the width and height must be there.
+- A disc: radius 31 in `#1b1f24`, 29 in white, 25.5 in the category's colour, with a flat white symbol inside. `magic.svg` and `island.svg` use the same three layers as a square with cut corners, the shape of a teleport tablet.
+- A colour no other category uses, except the jewellery, which takes its gemstone's: sapphire for `games.svg`, emerald for `dueling.svg`, dragonstone for both `glory.svg` and `skills.svg`. The three necklaces differ by their pendant.
+
+## Pin descriptions
+
+A pin's `text` and `hovertext` in `markersDB.js` say what takes you there, not just the place: "Glory Amulet to Draynor", "Teleport Tablet to Varrock", "Teleport Scroll to Nardah", "Spirit Tree to Feldip Hills", "Respawn/Home at Falador", "Rellekka Island". Anything below y 58 says it is underground, or names a dungeon, cave or sewer; the same goes for the tips in `databases/*.json`.
+
 ## Right-click menu
 
-[`context-menu.js`](../../wwwroot/js/map/context-menu.js) (loaded on `/Map` in both modes) opens on right-click or long-press: copy a `/Map#/...` link to the spot, "Suggest a pin here…", and, when pins are drawn within 20 px of the click, "Something wrong with this pin?" with a picker showing each pin's icon, label and category. A "Copy position" entry (`x, y, z`, Y from `overviewer.util.hashY`) is commented out at the end of the list in `openMenu`; uncomment it to bring it back as the last entry. Both dialogs POST to `/api/v2/suggestion/MapPin` (the suggestion endpoint; 5 per hour per visitor; it would need a Turnstile token if `Turnstile:Enabled` is turned on, and the map page has no widget).
+[`context-menu.js`](../../wwwroot/js/map/context-menu.js) (loaded on `/Map` in both modes) opens on right-click or long-press: copy a `/Map#/...` link to the spot, "Suggest a pin here…", and, when pins are drawn within 20 px of the click, "Something wrong with this pin?" with a picker showing each pin's icon, label and category. A "Copy position" entry (`x, y, z`, Y from `overviewer.util.hashY`) is commented out at the end of the list in `openMenu`; uncomment it to bring it back as the last entry. Both dialogs close with Cancel, Escape or the × in their top-right corner, and POST to `/api/v2/suggestion/MapPin` (the suggestion endpoint; 5 per hour per visitor; it would need a Turnstile token if `Turnstile:Enabled` is turned on, and the map page has no widget).
 
 - Leaflet doesn't pass a right-click on a marker up to the map, so each pin gets its own `contextmenu` listener. Pins carry `options.pin` (`text`, `icon`, `category`, `groupName`, `x`, `y`, `z`), set where `overviewer.js` creates them.
 - The "Linked location" marker uses `bubblingMouseEvents: true`, so a right-click on it opens the map's menu, which then offers to hide it.

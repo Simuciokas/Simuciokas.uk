@@ -688,18 +688,213 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
         var allCategories = await page.EvaluateAsync<string[]>("() => markers.minescape.map(m => m.displayName)");
         var toggle = page.Locator(".ov-toggle-all");
         await Expect(toggle).ToBeVisibleAsync();
-        await Expect(toggle).ToHaveTextAsync("Deselect all");
+        await Expect(toggle).ToHaveTextAsync("Hide all");
         Assert.Equal(allCategories.OrderBy(n => n), (await ShownCategoriesAsync(page)).OrderBy(n => n));
 
         await toggle.ClickAsync();
-        await Expect(toggle).ToHaveTextAsync("Select all");
+        // There is one world, so no selector for it.
+        await Expect(page.Locator(".leaflet-control-layers:visible")).ToHaveCountAsync(0);
+        await Expect(toggle).ToHaveTextAsync("Show all");
         Assert.Empty(await ShownCategoriesAsync(page));
-        await Expect(page.Locator(".leaflet-control-layers-overlays input:checked")).ToHaveCountAsync(0);
+        await Expect(page.Locator(".ov-cat[aria-pressed=true]")).ToHaveCountAsync(0);
 
         await toggle.ClickAsync();
-        await Expect(toggle).ToHaveTextAsync("Deselect all");
+        await Expect(toggle).ToHaveTextAsync("Hide all");
         Assert.Equal(allCategories.Length, (await ShownCategoriesAsync(page)).Length);
-        await Expect(page.Locator(".leaflet-control-layers-overlays input:checked")).ToHaveCountAsync(allCategories.Length);
+        await Expect(page.Locator(".ov-cat[aria-pressed=true]")).ToHaveCountAsync(allCategories.Length);
+    }
+
+    // Pins are drawn at the image's own size, so an SVG without width and
+    // height, or a wrong path in markers.js, shows up here.
+    [Fact]
+    public async Task Map_EveryCategoryIcon_LoadsAtPinSize()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        await OpenMapAsync(page, "/Map");
+
+        var wrong = await page.EvaluateAsync<string[]>(@"async () => {
+            const checks = markers.minescape.map(m => new Promise(done => {
+                const image = new Image();
+                image.onload = () => done(image.naturalWidth === 32 && image.naturalHeight === 32 ? null
+                    : `${m.icon} is ${image.naturalWidth}x${image.naturalHeight}`);
+                image.onerror = () => done(`${m.icon} did not load`);
+                image.src = m.icon;
+            }));
+            return (await Promise.all(checks)).filter(Boolean);
+        }");
+        Assert.Empty(wrong);
+    }
+
+    [Theory]
+    [InlineData("Karamja <-> Crandor", null, "Hide the other end", "Crandor <-> Karamja")]
+    [InlineData("Port-Sarim -> Entrana", null, "Hide the other end", "Entrana <-> Crandor")]
+    [InlineData("Port-Sarim -> Crandor", null, "Hide the other end", "Crandor <-> Entrana")]
+    [InlineData("Catherby Charter", "Show all 6 connections", "Hide connections",
+        "Brimhaven Charter|East Ardougne Charter|Entrana Charter|Musa point Charter|Port Phasmatys Charter|Port-Sarim Charter")]
+    public async Task Map_CharterPopup_ShowsTheConnectedPins(string charter, string? showButton, string hideButton, string connected)
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        await OpenMapAsync(page, "/Map");
+
+        await OpenPinPopupAsync(page, charter);
+        var linked = page.Locator(".leaflet-marker-icon.ov-linked");
+        var expected = connected.Split('|');
+        await Expect(page.Locator(".ov-route-go")).ToHaveCountAsync(expected.Length);
+        var oneWay = charter.Contains("->") && !charter.Contains("<->");
+        await Expect(page.Locator(".leaflet-popup-content small")).ToHaveTextAsync("Teleports Charter" + (oneWay ? " · One-way" : ""));
+        if (oneWay) await Expect(page.Locator($".leaflet-marker-icon[title='{charter} (one-way)']")).ToHaveCountAsync(1);
+        // A single connection shows as soon as the pop-up opens, several on request.
+        if (showButton != null)
+        {
+            await Expect(linked).ToHaveCountAsync(0);
+            await page.GetByRole(AriaRole.Button, new() { Name = showButton }).ClickAsync();
+        }
+        await Expect(linked).ToHaveCountAsync(expected.Length);
+        Assert.Equal(expected, (await linked.EvaluateAllAsync<string[]>("pins => pins.map(p => p.title)")).Order(StringComparer.Ordinal));
+        // Two strokes a line: a dark edge and white dashes.
+        await Expect(page.Locator(".leaflet-overlay-pane > svg path")).ToHaveCountAsync(2 * expected.Length);
+        // They come into view with the pop-up, once the map has finished moving.
+        Assert.True(await page.EvaluateAsync<bool>(@"async () => {
+            const inView = pin => {
+                const b = pin.getBoundingClientRect();
+                return b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight;
+            };
+            for (let i = 0; i < 50; i++) {
+                if ([...document.querySelectorAll('.ov-linked .ov-marker, .ov-linked-from .ov-marker, .leaflet-popup-content-wrapper')].every(inView)) return true;
+                await new Promise(done => setTimeout(done, 100));
+            }
+            return false;
+        }"));
+
+        // A one-way line has arrows, turned from this pin to the other.
+        var arrows = page.Locator(".ov-route-arrow svg");
+        await Expect(arrows).ToHaveCountAsync(oneWay ? 3 : 0);
+        foreach (var arrow in await arrows.AllAsync())
+        {
+            var off = await arrow.EvaluateAsync<double>(@"svg => {
+                const centre = pin => { const b = document.querySelector(pin + ' .ov-marker').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
+                const [x1, y1] = centre('.ov-linked-from'), [x2, y2] = centre('.ov-linked');
+                return Number(svg.style.transform.match(/rotate\((.*)deg/)[1]) - Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+            }");
+            Assert.InRange(off, -1, 1);
+        }
+
+        await page.GetByRole(AriaRole.Button, new() { Name = hideButton }).ClickAsync();
+        await Expect(linked).ToHaveCountAsync(0);
+        await Expect(page.Locator(".ov-route-go")).ToHaveCountAsync(expected.Length);
+        await page.Locator(".ov-route-show").ClickAsync();
+        await Expect(linked).ToHaveCountAsync(expected.Length);
+        await page.EvaluateAsync("() => overviewer.map.closePopup()");
+        await Expect(linked).ToHaveCountAsync(0);
+        await Expect(page.Locator(".leaflet-overlay-pane > svg path")).ToHaveCountAsync(0);
+        await Expect(page.Locator(".ov-connections")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task Map_GliderPopup_GoesToAnotherGlider()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        await OpenMapAsync(page, "/Map");
+        await OpenPinPopupAsync(page, "Digsite (Lemanto Andra)");
+
+        var popup = page.Locator(".leaflet-popup-content");
+        await Expect(popup.Locator(".ov-route-go")).ToHaveCountAsync(6);
+        await Expect(page.Locator(".ov-linked")).ToHaveCountAsync(0);
+        await popup.GetByText("Al-Kharid (Kar-Hewo)").ClickAsync();
+
+        // Its pop-up is open, over its pin, and leads back.
+        await Expect(popup.Locator(".ov-route-go", new() { HasText = "Al-Kharid" })).ToHaveCountAsync(0);
+        await Expect(popup.Locator("strong")).ToHaveTextAsync("Al-Kharid (Kar-Hewo)");
+        await Expect(popup.GetByText("Digsite (Lemanto Andra)")).ToBeVisibleAsync();
+        await Expect(page.Locator(".leaflet-marker-icon[title='Al-Kharid (Kar-Hewo)'] .ov-marker")).ToBeInViewportAsync();
+    }
+
+    // Canoes only go downstream, which is north: a pop-up offers the stops after its own.
+    [Theory]
+    [InlineData("Lumbridge", "Champion Guild|Barbarian Village|Edgeville|Wilderness Moss Giants", "Show all 4 connections")]
+    [InlineData("Barbarian Village", "Edgeville|Wilderness Moss Giants", "Show both connections")]
+    [InlineData("Edgeville", "Wilderness Moss Giants", null)]
+    [InlineData("Wilderness Moss Giants", "", null)]
+    public async Task Map_CanoePopup_ShowsTheStopsDownstream(string stop, string downstream, string? showButton)
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        await OpenMapAsync(page, "/Map");
+        await OpenPinPopupAsync(page, stop, "Teleports Canoe");
+
+        var stops = downstream.Split('|', StringSplitOptions.RemoveEmptyEntries);
+        await Expect(page.Locator(".leaflet-popup-content strong")).ToHaveTextAsync(stop);
+        await Expect(page.Locator(".leaflet-popup-content small"))
+            .ToHaveTextAsync("Teleports Canoe · " + (stops.Length > 0 ? "One-way" : "Last stop"));
+        await Expect(page.Locator(".ov-route-go")).ToHaveTextAsync(stops);
+        if (showButton != null) await page.GetByRole(AriaRole.Button, new() { Name = showButton }).ClickAsync();
+        await Expect(page.Locator(".leaflet-marker-icon.ov-linked")).ToHaveCountAsync(stops.Length);
+        await Expect(page.Locator(".ov-route-arrow")).ToHaveCountAsync(stops.Length == 1 ? 3 : stops.Length);
+
+        // The lines run from stop to stop, so each point but the ends is on two of them.
+        var corners = await page.EvaluateAsync<string[]>(@"() => {
+            const lines = [];
+            overviewer.map.eachLayer(layer => {
+                if (layer instanceof L.Polyline && layer.options.color === '#fff') lines.push(layer.getLatLngs().map(String));
+            });
+            return lines.flat();
+        }");
+        Assert.Equal(2 * stops.Length, corners.Length);
+        Assert.Equal(stops.Length == 0 ? 0 : stops.Length + 1, corners.Distinct().Count());
+    }
+
+    [Fact]
+    public async Task Map_PopupOfAnUnconnectedPin_HasNoButton()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        await OpenMapAsync(page, "/Map");
+        await OpenPinPopupAsync(page, "Glory Amulet to Karamja");
+        await Expect(page.Locator(".leaflet-popup-content strong")).ToHaveTextAsync("Glory Amulet to Karamja");
+        await Expect(page.Locator(".leaflet-popup-content small")).ToHaveTextAsync("Teleports Glory");
+        await Expect(page.Locator(".leaflet-popup-content button")).ToHaveCountAsync(0);
+    }
+
+    // The category tells apart pins that share a text.
+    private static Task OpenPinPopupAsync(IPage page, string text, string? category = null) =>
+        page.EvaluateAsync(@"([text, category]) => {
+            for (const [name, group] of Object.entries(overviewer.current_layer.minescape.tileSetConfig.marker_groups))
+                group.eachLayer(marker => {
+                    if (marker.options.pin.text !== text || (category && name !== category)) return;
+                    overviewer.map.setView(marker.getLatLng(), overviewer.map.getMaxZoom() - 2, { animate: false });
+                    marker.openPopup();
+                });
+        }", new[] { text, category });
+
+    [Fact]
+    public async Task Map_LabelsLieOverPins_WithoutBlockingThem()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        await OpenMapAsync(page, "/Map");
+        await Expect(page.Locator(".wcLabel").First).ToBeAttachedAsync();
+
+        var result = await page.EvaluateAsync<JsonElement>(@"() => {
+            const layer = e => Number(getComputedStyle(e.closest('.leaflet-pane:not(.leaflet-map-pane)')).zIndex);
+            const labels = [...document.querySelectorAll('.wcLabel span')].map(e => ({ e, box: e.getBoundingClientRect() }));
+            let covered = 0, blocked = 0, below = 0;
+            for (const pin of document.querySelectorAll('.ov-marker')) {
+                const box = pin.getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 2;
+                const over = labels.filter(l => x > l.box.left && x < l.box.right && y > l.box.top && y < l.box.bottom);
+                const hit = document.elementFromPoint(x, y);
+                if (!over.length || !hit || hit.closest('.leaflet-control')) continue;
+                covered++;
+                if (hit.closest('.wcLabel')) blocked++;
+                if (over.some(l => layer(l.e) <= layer(pin))) below++;
+            }
+            return { covered, blocked, below };
+        }");
+        Assert.True(result.GetProperty("covered").GetInt32() > 0, "expected pins under labels");
+        Assert.Equal(0, result.GetProperty("blocked").GetInt32());
+        Assert.Equal(0, result.GetProperty("below").GetInt32());
     }
 
     [Fact]
@@ -719,7 +914,7 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
 
         await OpenMapAsync(page, "/Map?overlay=false" + MapCoords);
 
-        await Expect(page.Locator(".leaflet-control-layers:visible")).ToHaveCountAsync(0);
+        await Expect(page.Locator(".leaflet-control-layers:visible, .ov-panel:visible, .ov-panel-open:visible")).ToHaveCountAsync(0);
         var flagged = await page.EvaluateAsync<string[]>(
             "() => markers.minescape.filter(m => m.showWithoutOverlay === true).map(m => m.displayName)");
         Assert.Contains("Teleports Cape", flagged);
@@ -835,6 +1030,32 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
         Assert.Equal(background, await page.Locator(".ov-menu").EvaluateAsync<string>("e => getComputedStyle(e).backgroundColor"));
         await page.Locator(".ov-menu").GetByText("Suggest a pin here…").ClickAsync();
         Assert.Equal(background, await page.Locator("dialog.ov-dialog").EvaluateAsync<string>("e => getComputedStyle(e).backgroundColor"));
+        await page.Locator("dialog.ov-dialog").GetByRole(AriaRole.Button, new() { Name = "Close" }).ClickAsync();
+
+        await OpenPinPopupAsync(page, "Al Kharid's beacon");
+        foreach (var part in new[] { ".leaflet-popup-content-wrapper", ".leaflet-popup-tip" })
+            Assert.Equal(background, await page.Locator(part).EvaluateAsync<string>("e => getComputedStyle(e).backgroundColor"));
+    }
+
+    [Fact]
+    public async Task Map_PinsAreCentredOnTheirPoint_AndPopupArrowsOnThePins()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        await OpenMapAsync(page, "/Map");
+        await OpenPinPopupAsync(page, "Al Kharid's beacon");
+
+        // Offsets in px: pin from its point (x, y), arrow from the pin (x), arrow tip's box from the pin's top.
+        var off = await page.EvaluateAsync<double[]>(@"() => {
+            const map = overviewer.map, popup = map._popup, at = map.latLngToContainerPoint(popup.getLatLng());
+            const box = map.getContainer().getBoundingClientRect();
+            const pin = popup._source.getElement().querySelector('.ov-marker').getBoundingClientRect();
+            const tip = popup.getElement().querySelector('.leaflet-popup-tip').getBoundingClientRect();
+            const x = pin.left + pin.width / 2, y = pin.top + pin.height / 2;
+            return [x - box.left - at.x, y - box.top - at.y, tip.left + tip.width / 2 - x, tip.bottom - pin.top];
+        }");
+        Assert.All(off[..3], value => Assert.InRange(value, -1, 1));
+        Assert.InRange(off[3], -4, 4);
     }
 
     [Fact]
@@ -889,6 +1110,245 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
     }
 
     [Fact]
+    public async Task Map_SidebarRow_HidesItsPins_AndDoesNotSelectItsName()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        await OpenMapAsync(page, "/Map");
+
+        var category = page.Locator(".ov-cat[data-category='Teleports Canoe']");
+        await Expect(category).ToHaveTextAsync("Canoe");
+        await category.ClickAsync();
+        await Expect(category).ToHaveAttributeAsync("aria-pressed", "false");
+        Assert.DoesNotContain("Teleports Canoe", await ShownCategoriesAsync(page));
+        Assert.Contains("line-through", await category.Locator(".ov-cat-name").EvaluateAsync<string>("e => getComputedStyle(e).textDecorationLine"));
+        await category.ClickAsync();
+        Assert.Contains("Teleports Canoe", await ShownCategoriesAsync(page));
+
+        await category.Locator(".ov-cat-name").DblClickAsync();
+        Assert.Equal("", await page.EvaluateAsync<string>("() => getSelection().toString()"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Map_FlashingACategory_PulsesItsPins(bool withCtrl)
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        await OpenMapAsync(page, "/Map");
+        var category = page.Locator(".ov-cat[data-category='Teleports Dueling']");
+        var flash = page.GetByRole(AriaRole.Button, new() { Name = "Flash Teleports Dueling on the map" });
+        var flashing = page.Locator(".leaflet-marker-icon.ov-flash");
+
+        // A hidden category shows up for the flash only.
+        await category.ClickAsync();
+        if (withCtrl) await category.ClickAsync(new() { Modifiers = new[] { KeyboardModifier.Control } });
+        else await flash.ClickAsync();
+        await Expect(flashing).ToHaveCountAsync(2);
+        // The place names lie over the pins, so they fade meanwhile.
+        await Expect(page.Locator(".leaflet-labels-pane")).ToHaveCSSAsync("opacity", "0.2");
+        await Expect(flashing).ToHaveCountAsync(0);
+        await Expect(page.Locator(".leaflet-labels-pane")).ToHaveCSSAsync("opacity", "1");
+        Assert.DoesNotContain("Teleports Dueling", await ShownCategoriesAsync(page));
+
+        // With none of its pins in view, the map moves to them.
+        await category.ClickAsync();
+        await page.EvaluateAsync("() => overviewer.map.setZoom(overviewer.map.getMaxZoom(), { animate: false }).panBy([5000, 0], { animate: false })");
+        await flash.ClickAsync();
+        await Expect(flashing).ToHaveCountAsync(2);
+        await Expect(flashing.First).ToBeInViewportAsync();
+        Assert.Contains("Teleports Dueling", await ShownCategoriesAsync(page));
+    }
+
+    // With the pins out of view the map moves first, and the clicks go on meanwhile.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Map_FlashingACategory_RunsOnceHoweverOftenItsClicked(bool outOfView)
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        await OpenMapAsync(page, "/Map");
+        await page.Locator(".ov-cat[data-category='Teleports Dueling']").ClickAsync();
+        if (outOfView)
+            await page.EvaluateAsync("() => overviewer.map.setZoom(overviewer.map.getMaxZoom(), { animate: false }).panBy([5000, 0], { animate: false })");
+
+        // Clicks for 2 s, then watches every frame until the pins are gone: how long
+        // they were flashing, and how long of that without their animation running.
+        var ms = await page.EvaluateAsync<double[]>(@"async () => {
+            const button = document.querySelector('[aria-label=""Flash Teleports Dueling on the map""]');
+            const begin = performance.now();
+            let last = begin, clicked = 0, flashing = 0, still = 0, seen = false;
+            while (last - begin < 10000) {
+                const now = await new Promise(requestAnimationFrame);
+                const pin = document.querySelector('.ov-flash .ov-marker');
+                if (pin) {
+                    seen = true;
+                    flashing += now - last;
+                    if (!pin.getAnimations().some(a => a.playState === 'running')) still += now - last;
+                } else if (seen) break;
+                last = now;
+                if (now - begin < 2000 && now - clicked > 120) { button.click(); clicked = now; }
+            }
+            return [flashing, still];
+        }");
+        Assert.InRange(ms[0], 2000, 2900);
+        Assert.InRange(ms[1], 0, 150);
+        Assert.DoesNotContain("Teleports Dueling", await ShownCategoriesAsync(page));
+    }
+
+    [Fact]
+    public async Task Map_Sidebar_FloatsOverTheMap_WithoutMovingIt()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        await OpenMapAsync(page, "/Map");
+
+        var map = (await page.Locator("#mcmap").BoundingBoxAsync())!;
+        var panel = (await page.Locator(".ov-panel").BoundingBoxAsync())!;
+        var compass = (await page.Locator(".compass").BoundingBoxAsync())!;
+        var (width, height) = (page.ViewportSize!.Width, page.ViewportSize.Height);
+        Assert.Equal((0, 0, width, height), (map.X, map.Y, map.Width, map.Height));
+        Assert.InRange(width - (panel.X + panel.Width), 1, 20);
+        Assert.InRange(panel.Y, 1, 20);
+        Assert.InRange(panel.Y + panel.Height, 0, height - 1);
+        Assert.InRange(compass.X + compass.Width, 0, panel.X);
+
+        // Where a pin is drawn, which neither closing nor opening may change.
+        Task<double[]> PinPositionAsync() => page.EvaluateAsync<double[]>(@"() => {
+            const pin = document.querySelector('.leaflet-marker-icon .ov-marker').getBoundingClientRect();
+            return [pin.left, pin.top];
+        }");
+        var before = await PinPositionAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Close the sidebar" }).ClickAsync();
+        await Expect(page.Locator(".ov-panel")).ToBeHiddenAsync();
+        Assert.Equal(before, await PinPositionAsync());
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Pins", Exact = true }).ClickAsync();
+        await Expect(page.Locator(".ov-panel")).ToBeVisibleAsync();
+        Assert.Equal(before, await PinPositionAsync());
+    }
+
+    [Fact]
+    public async Task Map_SidebarHeadings_CollapseTheirRows_AndLeaveThePinsShown()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        await OpenMapAsync(page, "/Map");
+        var headings = page.Locator(".ov-section-name");
+        await Expect(headings).ToHaveTextAsync(new[] { "Teleports", "Other" });
+        var beacons = page.Locator(".ov-section", new() { HasText = "Other" }).Locator(".ov-cat[data-category='Beacons']");
+        var canoe = page.Locator(".ov-section", new() { HasText = "Teleports" }).Locator(".ov-cat[data-category='Teleports Canoe']");
+        var shown = await ShownCategoriesAsync(page);
+
+        await headings.First.ClickAsync();
+        await Expect(canoe).ToBeHiddenAsync();
+        await Expect(beacons).ToBeVisibleAsync();
+        Assert.Equal(shown, await ShownCategoriesAsync(page));
+
+        await headings.First.ClickAsync();
+        await Expect(canoe).ToBeVisibleAsync();
+        await headings.Last.ClickAsync();
+        await Expect(beacons).ToBeHiddenAsync();
+    }
+
+    [Fact]
+    public async Task Map_SidebarHeading_HidesAndShowsAllItsPins()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        await OpenMapAsync(page, "/Map");
+        var all = await ShownCategoriesAsync(page);
+        ILocator Named(string name) => page.GetByRole(AriaRole.Button, new() { Name = name, Exact = true });
+
+        await Named("Hide all Teleports").ClickAsync();
+        Assert.Equal(new[] { "Beacons" }, await ShownCategoriesAsync(page));
+        await Expect(Named("Hide all Other")).ToBeVisibleAsync();
+        await Expect(page.Locator(".ov-toggle-all")).ToHaveTextAsync("Show all");
+
+        // One of them back on: the rest are still to be shown.
+        await page.Locator(".ov-cat[data-category='Teleports Canoe']").ClickAsync();
+        await Named("Show all Teleports").ClickAsync();
+        Assert.Equal(all.Order(), (await ShownCategoriesAsync(page)).Order());
+        await Expect(page.Locator(".ov-toggle-all")).ToHaveTextAsync("Hide all");
+    }
+
+    [Fact]
+    public async Task Map_WhatIsShown_StaysClearOfTheSidebar()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        await OpenMapAsync(page, "/Map");
+        var panel = (await page.Locator(".ov-panel").BoundingBoxAsync())!;
+
+        // Puts a pin at a distance left of the sidebar, or under it when negative.
+        Task PlacePinAsync(string text, int left) => page.EvaluateAsync(@"([text, x]) => {
+            const map = overviewer.map;
+            for (const group of Object.values(overviewer.current_layer.minescape.tileSetConfig.marker_groups))
+                group.eachLayer(marker => {
+                    if (marker.options.pin.text !== text) return;
+                    map.setView(marker.getLatLng(), map.getMaxZoom(), { animate: false });
+                    map.panBy([map.getSize().x / 2 - x, 0], { animate: false });
+                });
+        }", new object[] { text, (double)(panel.X - left) }); // a float would arrive as NaN
+
+        // A pop-up that opens beside the sidebar moves the map until it's clear.
+        const string beacon = "Al Kharid's beacon";
+        await PlacePinAsync(beacon, 30);
+        await page.EvaluateAsync(@"text => {
+            for (const group of Object.values(overviewer.current_layer.minescape.tileSetConfig.marker_groups))
+                group.eachLayer(marker => { if (marker.options.pin.text === text) marker.openPopup(); });
+        }", beacon);
+        var popup = page.Locator(".leaflet-popup-content-wrapper");
+        await ExpectRightEdgeWithinAsync(popup, panel.X);
+        await page.EvaluateAsync("() => overviewer.map.closePopup()");
+
+        // A pin under the sidebar isn't in view, so a flash brings it out.
+        await PlacePinAsync("Ring of Dueling to Castle Wars", -60);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Flash Teleports Dueling on the map" }).ClickAsync();
+        var flashing = page.Locator(".leaflet-marker-icon.ov-flash");
+        await Expect(flashing).ToHaveCountAsync(2);
+        foreach (var pin in await flashing.AllAsync()) await ExpectRightEdgeWithinAsync(pin, panel.X);
+    }
+
+    private static async Task ExpectRightEdgeWithinAsync(ILocator element, double limit)
+    {
+        var edge = double.MaxValue;
+        for (var i = 0; i < 20 && edge > limit; i++)
+        {
+            await Task.Delay(100);
+            if (await element.BoundingBoxAsync() is { } box) edge = box.X + box.Width;
+        }
+        Assert.InRange(edge, 0, limit);
+    }
+
+    [Fact]
+    public async Task Map_SuggestPinDialog_ClosesWithTheXInItsTopRightCorner()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        var notes = await CaptureMapPinPostsAsync(ctx);
+        await OpenMapAsync(page, "/Map" + MaxZoomCoords);
+
+        await RightClickCentreAsync(page);
+        await page.Locator(".ov-menu").GetByText("Suggest a pin here…").ClickAsync();
+        var dialog = page.Locator("dialog.ov-dialog");
+        // Opening still focuses the first field, not the X.
+        await Expect(dialog.Locator("input[name=position]")).ToBeFocusedAsync();
+
+        var close = dialog.GetByRole(AriaRole.Button, new() { Name = "Close" });
+        var box = (await dialog.BoundingBoxAsync())!;
+        var x = (await close.BoundingBoxAsync())!;
+        Assert.InRange(box.X + box.Width - (x.X + x.Width), 0, 24);
+        Assert.InRange(x.Y - box.Y, 0, 24);
+
+        await close.ClickAsync();
+        await Expect(page.Locator("dialog.ov-dialog")).ToHaveCountAsync(0);
+        Assert.Empty(notes);
+    }
+
+    [Fact]
     public async Task Map_RightClickOnOverlappingPins_ReportsTheChosenOne()
     {
         var (ctx, page) = await _fx.NewPageAsync();
@@ -917,7 +1377,7 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
         var options = page.Locator("dialog.ov-dialog .ov-pin");
         Assert.True(await options.CountAsync() >= 2, "expected several pins to choose from");
         foreach (var option in await options.AllAsync())
-            await Expect(option.Locator("img")).ToHaveAttributeAsync("src", new System.Text.RegularExpressions.Regex(@"\.png$"));
+            await Expect(option.Locator("img")).ToHaveAttributeAsync("src", new System.Text.RegularExpressions.Regex(@"^icons/pins/\w+\.svg\?v=[0-9A-F]{16}$"));
 
         var chosen = await options.Nth(1).EvaluateAsync<string>("o => o.querySelector('span').firstChild.textContent");
         await options.Nth(1).ClickAsync();

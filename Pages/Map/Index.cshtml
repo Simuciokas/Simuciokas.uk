@@ -1,8 +1,23 @@
 @page
 @model SimuciokasUK.Pages.Map.IndexModel
 @inject Microsoft.AspNetCore.Mvc.ViewFeatures.IFileVersionProvider FileVersions
+@inject IWebHostEnvironment Environment
 @{
     Layout = null;
+}
+@functions {
+    // One content hash for all the pin icons, which markers.js names without a version.
+    string PinIconsVersion()
+    {
+        const string folder = "/img/icons/pins/";
+        var versions = Environment.WebRootFileProvider.GetDirectoryContents(folder)
+            .Where(file => !file.IsDirectory)
+            .Select(file => file.Name)
+            .Order(StringComparer.Ordinal)
+            .Select(name => FileVersions.AddFileVersionToPath(HttpContext.Request.PathBase, folder + name));
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Concat(versions)));
+        return Convert.ToHexString(hash)[..16];
+    }
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -27,16 +42,21 @@
     <script defer src="~/js/map/leaflet.js" asp-append-version="true"></script>
     <script defer src="~/js/map/overviewerConfig.js" asp-append-version="true"></script>
     <script defer src="~/js/map/overviewer.js" asp-append-version="true"></script>
+    <script defer src="~/js/map/category-panel.js" asp-append-version="true"></script>
     <script defer src="~/js/map/baseMarkers.js" asp-append-version="true"
             data-markers-db="@FileVersions.AddFileVersionToPath(HttpContext.Request.PathBase, "/databases/map/markersDB.js")"
             data-markers="@FileVersions.AddFileVersionToPath(HttpContext.Request.PathBase, "/databases/map/markers.js")"
-            data-regions="@FileVersions.AddFileVersionToPath(HttpContext.Request.PathBase, "/databases/map/regions.js")"></script>
+            data-regions="@FileVersions.AddFileVersionToPath(HttpContext.Request.PathBase, "/databases/map/regions.js")"
+            data-pin-icons-version="@PinIconsVersion()"></script>
     <script defer src="~/js/map/labels.js" asp-append-version="true"></script>
     <script defer src="~/js/map/MovingMarker.js" asp-append-version="true"></script>
     <script defer src="~/js/map/context-menu.js" asp-append-version="true"></script>
+    <script defer src="~/js/map/pin-popup.js" asp-append-version="true"></script>
     <script defer src="~/js/map/init-map.js" asp-append-version="true"></script>
 </head>
 <body class="page-body">
     <div id="mcmap"></div>
+    <aside id="ov-panel" class="ov-panel" aria-label="Pins on the map" hidden></aside>
+    <button id="ov-panel-open" class="ov-panel-open" type="button" hidden>Pins</button>
 </body>
 </html>

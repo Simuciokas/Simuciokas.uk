@@ -216,7 +216,15 @@
             }
         });
 
-        dialog.appendChild(form);
+        // After the form, so opening the dialog still focuses its first field;
+        // CSS puts it in the top-right corner.
+        const close = el('button', 'ov-close', '×');
+        close.type = 'button';
+        close.title = 'Close';
+        close.setAttribute('aria-label', 'Close');
+        close.addEventListener('click', () => dialog.close());
+
+        dialog.append(form, close);
         dialog.addEventListener('close', () => dialog.remove());
         document.body.appendChild(dialog);
         dialog.showModal();

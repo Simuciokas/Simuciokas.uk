@@ -175,9 +175,10 @@ div.worldcontrol select {
 }
 
 .ov-marker {
-    position:relative;
-    margin-left:-50%;
-    margin-top:-50%;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
 }
 
 .leaflet-div-icon {
@@ -185,27 +186,427 @@ div.worldcontrol select {
     border: 0;
 }
 
-/* "Select all" / "Deselect all" above the category checkboxes. */
-.ov-toggle-all {
+/* Place names (labels.js), above the pins (marker pane, 600) and below
+   tooltips (650). */
+.leaflet-labels-pane {
+    z-index: 610;
+}
+
+/* Pin pop-ups (pin-popup.js). The colours are the menu's, below. */
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+    background: var(--ov-bg);
+    color: var(--ov-fg);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+.leaflet-popup-content-wrapper {
+    border-radius: 8px;
+}
+
+.leaflet-popup-content {
+    margin: 12px 32px 12px 14px;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.leaflet-container a.leaflet-popup-close-button,
+.leaflet-container a.leaflet-popup-close-button:hover,
+.leaflet-container a.leaflet-popup-close-button:focus {
+    top: 4px;
+    right: 4px;
+    border-radius: 4px;
+    color: var(--ov-muted);
+}
+
+.leaflet-container a.leaflet-popup-close-button:hover {
+    background: var(--ov-hover);
+    color: var(--ov-fg);
+}
+
+.ov-popup-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.ov-popup-head img {
+    flex: none;
+    width: 32px;
+    height: 32px;
+}
+
+.ov-popup-head strong,
+.ov-popup-head small {
     display: block;
-    width: 100%;
-    margin: 0 0 4px;
-    padding: 2px 6px;
+}
+
+.ov-popup-head small,
+.ov-route-label {
+    color: var(--ov-muted);
+    font-size: 12px;
+}
+
+.ov-popup .ov-route-label {
+    margin: 10px 0 2px;
+}
+
+.ov-route-show,
+.ov-route-go {
+    display: block;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.ov-route-show {
+    margin-top: 10px;
+    padding: 5px 10px;
+    border: 1px solid var(--ov-border);
+    border-radius: 4px;
+    background: var(--ov-button-bg);
+}
+
+.ov-route-go {
+    width: calc(100% + 12px);
+    margin-left: -6px;
+    padding: 3px 6px;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--ov-link);
+}
+
+.ov-route-show:hover,
+.ov-route-go:hover {
+    background: var(--ov-hover);
+}
+
+/* While a pop-up shows connections: the connected pins stand out over the rest
+   and get a ring. */
+.ov-connections .leaflet-labels-pane {
+    opacity: 0.2;
+}
+
+.ov-connections .leaflet-marker-icon {
+    opacity: 0.2;
+}
+
+/* The arrowheads on a one-way line. */
+.ov-connections .leaflet-marker-icon.ov-route-arrow {
+    opacity: 1;
+}
+
+.ov-route-arrow svg {
+    display: block;
+    fill: #fff;
+    stroke: #1b1f24;
+    stroke-linejoin: round;
+    stroke-width: 2;
+}
+
+.ov-connections .leaflet-marker-icon.ov-linked,
+.ov-connections .leaflet-marker-icon.ov-linked-from {
+    z-index: 10000 !important;
+    opacity: 1;
+}
+
+.ov-linked .ov-marker {
+    border-radius: 50%;
+    box-shadow: 0 0 0 4px #ffd54a;
+    animation: ov-linked 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes ov-linked {
+    from { box-shadow: 0 0 0 2px #ffd54a; }
+    to { box-shadow: 0 0 0 7px #ffd54a; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ov-linked .ov-marker {
+        animation: none;
+    }
+}
+
+/* The category sidebar (category-panel.js), floating over the map's right side.
+   The colours are the menu's, below. */
+.ov-panel,
+.ov-panel-open {
+    background: var(--ov-bg);
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.ov-panel {
+    display: flex;
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 1100;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: 236px;
+    max-height: calc(100% - 20px);
+    overflow: hidden;
+    border: 1px solid var(--ov-border);
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+.ov-panel[hidden],
+.ov-panel-closed .ov-panel {
+    display: none;
+}
+
+/* The compass stands beside the open sidebar, not under it. */
+@media (min-width: 641px) {
+    body:not(.ov-panel-closed):has(.ov-panel:not([hidden])) .leaflet-right.leaflet-top {
+        right: 246px;
+    }
+}
+
+.ov-panel-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 10px 10px 16px;
+    border-bottom: 1px solid var(--ov-border);
+}
+
+.ov-panel h2 {
+    flex: 1;
+    margin: 0;
+    font-size: 16px;
+}
+
+.ov-section + .ov-section {
+    margin-top: 6px;
+}
+
+.ov-section-head {
+    display: flex;
+    align-items: center;
+}
+
+.ov-panel .ov-section-name {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--ov-muted);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+}
+
+.ov-panel .ov-section-name:hover {
+    background: var(--ov-hover);
+    color: var(--ov-fg);
+}
+
+/* The arrow: down while open, right while collapsed. */
+.ov-section-name::before {
+    width: 6px;
+    height: 6px;
+    margin: 0 10px 0 4px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    content: "";
+    transform: rotate(-45deg);
+}
+
+.ov-section-name[aria-expanded="true"]::before {
+    transform: translateY(-2px) rotate(45deg);
+}
+
+.ov-panel button {
+    color: inherit;
     font: inherit;
     cursor: pointer;
 }
 
-/* /Map?overlay=false: no top-right panels. */
+.ov-panel button:focus-visible,
+.ov-panel-open:focus-visible {
+    outline: 2px solid var(--ov-link);
+    outline-offset: 1px;
+}
+
+.ov-panel .ov-panel-button {
+    padding: 4px 10px;
+    border: 1px solid var(--ov-border);
+    border-radius: 4px;
+    background: var(--ov-button-bg);
+    font-size: 13px;
+}
+
+.ov-panel .ov-panel-close {
+    padding: 0 6px;
+    border-color: transparent;
+    background: none;
+    color: var(--ov-muted);
+    font-size: 22px;
+    line-height: 26px;
+}
+
+.ov-panel .ov-panel-button:hover {
+    background: var(--ov-hover);
+}
+
+.ov-panel-list {
+    flex: 1;
+    min-height: 0;
+    padding: 8px;
+    overflow-y: auto;
+}
+
+.ov-cat-row {
+    display: flex;
+    align-items: center;
+    border-radius: 6px;
+}
+
+.ov-cat-row:hover {
+    background: var(--ov-hover);
+}
+
+.ov-cat {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    text-align: left;
+}
+
+.ov-cat-icon {
+    position: relative;
+    flex: none;
+    width: 28px;
+    height: 28px;
+}
+
+.ov-cat-icon img {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* A hidden category: grey, with a stroke through the icon and the name. */
+.ov-cat-row.off .ov-cat-name {
+    color: var(--ov-muted);
+    text-decoration: line-through;
+}
+
+.ov-cat-row.off .ov-cat-icon img {
+    filter: grayscale(1);
+    opacity: 0.45;
+}
+
+.ov-cat-row.off .ov-cat-icon::after {
+    position: absolute;
+    top: 50%;
+    left: -2px;
+    width: 32px;
+    height: 2px;
+    margin-top: -1px;
+    background: var(--ov-muted);
+    content: "";
+    transform: rotate(-45deg);
+}
+
+.ov-panel .ov-row-button {
+    flex: none;
+    margin-right: 6px;
+    padding: 2px 8px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: none;
+    color: var(--ov-muted);
+    font-size: 12px;
+}
+
+.ov-panel .ov-row-button:hover:enabled {
+    border-color: var(--ov-border);
+    background: var(--ov-bg);
+    color: var(--ov-link);
+}
+
+.ov-panel .ov-row-button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+/* Brings the closed sidebar back; sits under the compass. */
+.ov-panel-open {
+    display: none;
+    position: absolute;
+    top: 72px;
+    right: 10px;
+    z-index: 1000;
+    padding: 6px 14px;
+    border: 1px solid var(--ov-border);
+    border-radius: 6px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    cursor: pointer;
+}
+
+.ov-panel-closed .ov-panel-open:not([hidden]) {
+    display: block;
+}
+
+/* Pins flashed from the sidebar, with the place names over them faded.
+   FLASH_MS in category-panel.js is as long as the animation. */
+.ov-flashing .leaflet-labels-pane {
+    opacity: 0.2;
+}
+
+.leaflet-marker-icon.ov-flash {
+    z-index: 10000 !important;
+}
+
+.ov-flash .ov-marker {
+    filter: drop-shadow(0 0 2px #ffd54a) drop-shadow(0 0 5px #ffd54a);
+    animation: ov-flash 0.6s ease-in-out 4;
+}
+
+@keyframes ov-flash {
+    50% { transform: translate(-50%, -50%) scale(1.7); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ov-flash .ov-marker {
+        animation: none;
+    }
+}
+
+/* The world selector has nothing to select while there is one world. */
+.leaflet-control-layers:not(:has(label + label)) {
+    display: none;
+}
+
+/* /Map?overlay=false: no world selector either. */
 #mcmap.no-overlay .leaflet-control-layers {
     display: none;
 }
 
-/* Right-click menu, its dialogs and the "Copied" notice (context-menu.js).
+/* Right-click menu, its dialogs and the "Copied" notice (context-menu.js), and
+   the pin pop-ups and the category sidebar.
    Colours follow the site's light/dark setting: context-menu.js puts it on
    <html data-bs-theme>, and the dark values are Bootstrap 5.3's, as on /Minescape. */
 .ov-menu,
 .ov-dialog,
-.ov-toast {
+.ov-toast,
+.ov-panel,
+.ov-panel-open,
+.leaflet-popup {
     --ov-bg: #fff;
     --ov-fg: #222;
     --ov-muted: #666;
@@ -214,6 +615,7 @@ div.worldcontrol select {
     --ov-field-bg: #fff;
     --ov-button-bg: #f5f5f5;
     --ov-primary: #2563eb;
+    --ov-link: #2563eb;
     --ov-ok: #15803d;
     --ov-error: #b91c1c;
     color-scheme: light;
@@ -223,7 +625,10 @@ div.worldcontrol select {
 
 [data-bs-theme="dark"] .ov-menu,
 [data-bs-theme="dark"] .ov-dialog,
-[data-bs-theme="dark"] .ov-toast {
+[data-bs-theme="dark"] .ov-toast,
+[data-bs-theme="dark"] .ov-panel,
+[data-bs-theme="dark"] .ov-panel-open,
+[data-bs-theme="dark"] .leaflet-popup {
     --ov-bg: #212529;
     --ov-fg: #dee2e6;
     --ov-muted: #adb5bd;
@@ -232,6 +637,7 @@ div.worldcontrol select {
     --ov-field-bg: #212529;
     --ov-button-bg: #343a40;
     --ov-primary: #0d6efd;
+    --ov-link: #6ea8fe;
     --ov-ok: #75b798;
     --ov-error: #ea868f;
     color-scheme: dark;
@@ -282,7 +688,31 @@ div.worldcontrol select {
 
 .ov-dialog h2 {
     margin: 0 0 12px;
+    padding-right: 32px;
     font-size: 18px;
+}
+
+/* Centred on the title's line. */
+.ov-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--ov-muted);
+    font: 26px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+    cursor: pointer;
+}
+
+.ov-close:hover,
+.ov-close:focus-visible {
+    background: var(--ov-hover);
+    color: var(--ov-fg);
+    outline: none;
 }
 
 .ov-dialog label {
