@@ -53,7 +53,7 @@ Bound from the `Upload` config section:
 - **Notes length**: capped at 5000 chars.
 - **Per-IP dedup window**: 90 days. A re-submit within the window returns 200 with "already submitted recently" and silently no-ops.
 
-Client-side: `wwwroot/js/main.js` caches the dedup decision in `localStorage["feedback-handled-at"]` for the same 90 days so returning visitors skip the `/api/feedback/needed` round-trip. The close-button on the toast just records dismissal locally — it does NOT POST a rating-0 (which would fail the bounds check anyway).
+Client-side: nothing. The feedback toast was removed from `wwwroot/js/main.js`; the endpoint stays. Prod's older build accepted rating 0, which its toast sent on dismissal, so most existing `Feedback` rows are rating-0 dismissals, not ratings.
 
 ## Known gaps
 

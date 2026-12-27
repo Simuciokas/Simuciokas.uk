@@ -39,7 +39,7 @@ All endpoints (except `/healthz` and Razor pages) live as extension methods in `
 - `GET /healthz` — built-in ASP.NET health checks. Returns `Healthy` 200. For Cloudflared health probe / external monitoring.
 - `POST /api/v2/suggestion/{type}` — multipart form. See `uploads.md`.
 - `POST /api/feedback` — accepts a rating in [1, 10]. One row per IP per **90 days**; silently no-ops if a recent row exists. Soft CSRF gate: requires `X-Requested-With: XMLHttpRequest`.
-- `GET /api/feedback/needed` — boolean used by the UI to decide whether to prompt for feedback. The client also caches the decision in `localStorage["feedback-handled-at"]` for 90 days so returning visitors skip this round-trip entirely.
+- `GET /api/feedback/needed` — boolean: whether this IP has no rating in the last 90 days. The site's own pages no longer call either feedback endpoint (the prompt was removed from `main.js`); both stay deployed.
 - `POST /api/csp-report` — endpoint for the `report-uri` directive in the CSP header. Parses + logs any violation body as a `Warning` (under `RequestScope.ClientIp`). Capped at 8 KB body. See `static-files.md` for the worker's separate CSP.
 
 `{type}` must be in `SuggestionTypes.Allowed` (case-insensitive): `Map, Cypher, Anagram, Puzzle, Light, Beacon, Chest, HotCold, GE, Other`. When adding a new clue feature you must update that array AND the navigation radio buttons in `Pages/Minescape/Index.cshtml`. There is a `PageConsistencyTests` test that asserts this.

@@ -45,7 +45,7 @@ On first boot against a pre-existing DB (e.g. prod), `BackfillFromExistingSchema
 ## Hot queries
 
 - Every suggestion submit: `SELECT COUNT(*) FROM Suggestions WHERE IPAddress=? AND Created>=? AND Type=?` — covered by `IX_Suggestions_IP_Type_Created`.
-- Every page load: `SELECT * FROM Feedback WHERE IPAddress=? ORDER BY Created DESC LIMIT 1` (from `/api/feedback/needed`) — covered by `IX_Feedback_IP_Created`. The client also caches this in `localStorage["feedback-handled-at"]` for 90 days, so a returning visitor doesn't hit this query at all.
+- `SELECT * FROM Feedback WHERE IPAddress=? ORDER BY Created DESC LIMIT 1` (from `/api/feedback` and `/api/feedback/needed`) — covered by `IX_Feedback_IP_Created`. No page calls these endpoints any more; the feedback prompt was removed from the client.
 
 ## Test DBs
 
