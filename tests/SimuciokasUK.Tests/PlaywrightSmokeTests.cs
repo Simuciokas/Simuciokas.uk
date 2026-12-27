@@ -425,12 +425,48 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
 
         await OpenMapAsync(page, "/MapNoOverlay/" + MapCoords);
 
-        // Overviewer rewrites the hash on load (same spot, re-projected at y=64),
-        // so check its shape and that the location pin it drops from the hash exists.
-        Assert.Matches(@"/Map\?overlay=false#/-?\d+/\d+/-?\d+/", page.Url);
-        Assert.True(await page.EvaluateAsync<bool>("() => !!overviewer.collections.locationMarker"),
-            "no location marker, so the #/x/y/z coordinates were lost in the redirect");
+        Assert.EndsWith("/Map?overlay=false" + MapCoords, page.Url);
         await Expect(page.Locator(".leaflet-control-layers:visible")).ToHaveCountAsync(0);
     }
 
+    // The map rewrites the hash from its centre after opening a link; that must
+    // give back the coordinates it was opened with, at any height and zoom.
+    [Theory]
+    [InlineData("/Map", "#/-2004/64/-369/-4/minescape/minescape")]
+    [InlineData("/Map?overlay=false", "#/-2004/64/-369/-4/minescape/minescape")]
+    [InlineData("/Map", "#/-1155/70/373/-2/minescape/minescape")]
+    [InlineData("/Map", "#/777/90/-1234/-7/minescape/minescape")]
+    [InlineData("/Map", "#/0/64/0/-8/minescape/minescape")]
+    [InlineData("/Map", "#/-471/69/-702/max/minescape/minescape")]
+    public async Task Map_KeepsTheLinkedCoordinates(string path, string hash)
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+
+        await OpenMapAsync(page, path + hash);
+
+        Assert.Equal(hash, new Uri(page.Url).Fragment);
+    }
+
+    [Fact]
+    public async Task Map_ScreenToWorldConversion_InvertsWorldToScreen()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        await OpenMapAsync(page, "/Map");
+
+        var wrong = await page.EvaluateAsync<string[]>(@"() => {
+            const t = overviewer.current_layer.minescape.tileSetConfig, wrong = [];
+            for (let x = -3000; x <= 3000; x += 377)
+                for (let z = -3000; z <= 3000; z += 413)
+                    for (const y of [0, 64, 70, 200]) {
+                        const ll = overviewer.util.fromWorldToLatLng(x, y, z, t);
+                        const p = overviewer.util.fromLatLngToWorld(ll[0], ll[1], t, y);
+                        if (p.x !== x || p.z !== z) wrong.push(`${x}/${y}/${z} -> ${p.x}/${p.z}`);
+                    }
+            return wrong;
+        }");
+
+        Assert.Empty(wrong);
+    }
 }

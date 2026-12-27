@@ -96,6 +96,9 @@ overviewer.util = {
     isReady: false,
 
     lastHash: null,
+    // Height (Y) the URL hash reports; the map can't recover it from a screen
+    // position, so it keeps the one the hash was opened with.
+    hashY: 64,
 
     /* fuzz tester!
      */
@@ -706,7 +709,7 @@ overviewer.util = {
      *
      * @return Array
      */
-    'fromLatLngToWorld': function(lat, lng, tset) {
+    'fromLatLngToWorld': function(lat, lng, tset, y) {
         var zoomLevels = tset.zoomLevels;
         var north_direction = tset.north_direction;
 
@@ -719,7 +722,7 @@ overviewer.util = {
         // Initialize world x/y/z object to be returned
         var point = Array();
         point.x = 0;
-        point.y = 64;
+        point.y = (y === undefined) ? 64 : y;
         point.z = 0;
 
         // the width and height of all the highest-zoom tiles combined,
@@ -741,12 +744,12 @@ overviewer.util = {
         point.x = Math.floor((lng - 2 * lat) / (24 * perPixel));
         point.z = Math.floor((lng + 2 * lat) / (24 * perPixel));
 
-        // Adjust for the fact that we we can't figure out what Y is given
-        // only latitude and longitude, so assume Y=64. Since this is lowering
-        // down from the height of a chunk, it depends on the chunk height as
-        // so:
-        point.x += 256-64;
-        point.z -= 256-64;
+        // A screen position covers a whole diagonal line of blocks, so Y can't
+        // be recovered; take the block at height point.y (64 unless the caller
+        // knows better). 320 is the world top and must match the (320 - y) in
+        // fromWorldToLatLng, or every converted point is off on X and Z.
+        point.x += 320 - point.y;
+        point.z -= 320 - point.y;
 
         if(north_direction == overviewerConfig.CONST.UPPERRIGHT){
             temp = point.z;
@@ -795,7 +798,8 @@ overviewer.util = {
 
         var coordinates = overviewer.util.fromLatLngToWorld(overviewer.map.getCenter().lat,
                 overviewer.map.getCenter().lng,
-                ovconf);
+                ovconf,
+                overviewer.util.hashY);
         var zoom = overviewer.map.getZoom();
 
         if (zoom >= ovconf.maxZoom) {
@@ -833,8 +837,11 @@ overviewer.util = {
         }
         var ovconf = target_layer.tileSetConfig;
 
+        var hashY = parseInt(coords[2]);
+        overviewer.util.hashY = isNaN(hashY) ? 64 : hashY;
+
         var latlngcoords = overviewer.util.fromWorldToLatLng(parseInt(coords[1]),
-                parseInt(coords[2]),
+                hashY,
                 parseInt(coords[3]),
                 ovconf);
 
@@ -864,7 +871,10 @@ overviewer.util = {
         overviewer.worldCtrl.onChange({target: {value: world_name}});
         overviewer.worldCtrl.select.value = world_name;
 
-        overviewer.map.setView(latlngcoords, zoom);
+        // reset: jump straight to the point. Leaflet pans by whole pixels
+        // otherwise, and zoomed out a pixel spans many blocks, so the hash
+        // written back from the centre would no longer match the link.
+        overviewer.map.setView(latlngcoords, zoom, {reset: true});
 
         if (ovconf.showlocationmarker) {
             var locationIcon = L.icon({

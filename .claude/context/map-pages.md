@@ -26,6 +26,15 @@ The `<head>` scripts (all `defer`, all `asp-append-version="true"`):
 
 Static data files (markers, tiles) live under `wwwroot/databases/map/` and are mounted at `/Data/map/...` and `/Map/Data/map/...`. Case-insensitive on the live host. See `static-files.md`.
 
+## Coordinates in the URL hash
+
+`#/x/y/z/zoom/world/tileset` is turned into a map position by `fromWorldToLatLng` and written back from the map centre by `fromLatLngToWorld` on every `moveend`. The two must stay exact inverses:
+- Both use the world top of **320** (`(320 - y)` in one, `320 - point.y` in the other). A mismatch shifts every URL, every click readout and every Hot/Cold input (which reads X/Z from a pasted `/Map` URL) by the difference on X and Z.
+- A screen position can't tell heights apart, so the reverse conversion keeps `overviewer.util.hashY`, the Y the page was opened with (64 otherwise).
+- `goToCoords` calls `setView(..., {reset: true})`: an animated pan moves in whole pixels, and zoomed out a pixel spans many blocks.
+
+`Map_KeepsTheLinkedCoordinates` and `Map_ScreenToWorldConversion_InvertsWorldToScreen` pin this.
+
 ## Critical timing detail (do NOT regress this)
 
 `baseMarkers.js` runs at module load (after all `defer` scripts finish) and calls:
