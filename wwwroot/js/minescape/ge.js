@@ -1,6 +1,6 @@
 ﻿import { fuzzyMatch, exactMatch, normalize } from './_search.js';
 import { onDomReady } from './_dom.js';
-import { onFirstShow } from './tabs.js';
+import { onFirstShow, onRoute, setRoute, routeUrl } from './tabs.js';
 
 // Chart.js + financial/zoom plugins are >100 KB and only used inside this
 // module. Defer the cost until the GE tab actually renders a chart. The
@@ -36,6 +36,12 @@ const hiddenUsers = new Set();
 // Whether the per-item view shows the offers far from the market price. Each
 // item opens with them collapsed.
 let unusualShown = false;
+// Symbol of the item the per-item view shows.
+let currentItemSymbol = null;
+// Resolves once Startup has the item list and has drawn the latest offers, so a
+// link to an item isn't drawn over by the latest-offers table.
+let markItemsReady;
+const itemsReady = new Promise(resolve => { markItemsReady = resolve; });
 const buyIcon = `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#4caf50" width="20" height="20">
   <path d="M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zm10-6V5H6v7H4v2h2v7h2v-7h8v7h2v-7h2v-2h-2zm-2 0H8V7h8v5z"/>
@@ -147,8 +153,21 @@ async function Startup() {
         showGEUnavailableBanner(failed);
     }
 
-    await displayInitial();
+    try {
+        await displayInitial();
+    } finally {
+        markItemsReady();
+    }
 }
+
+// #GE/<symbol> opens that item's offers; a name works too, as typed into the
+// search box.
+onRoute('GE', async value => {
+    await itemsReady;
+    const item = items.find(i => i.symbol === value)
+        ?? items.find(i => normalize(i.name) === normalize(value));
+    if (item) selectItem(item);
+});
 
 function showGEUnavailableBanner(failedKeys) {
     onDomReady(() => {
@@ -238,6 +257,8 @@ document.getElementById('searchInput').addEventListener('keydown', (e) => {
 async function selectItem(item) {
     document.getElementById('searchInput').value = item.name;
     document.getElementById('searchResults').style.display = 'none';
+    currentItemSymbol = item.symbol;
+    setRoute('GE', item.symbol);
 
     try {
         // Reuse the user-offers cache for the symbol details endpoint — it's the
@@ -315,6 +336,8 @@ async function displayInitial() {
         const row = document.createElement('tr');
         const username = await resolveUser(entry.user);
         row.dataset.username = username;
+        row.dataset.symbol = entry.symbol;
+        row.dataset.price = entry.price;
         const typeIcon = entry.type === 'buy' ? buyIcon : sellIcon;
         const item = items.find(i => i.symbol === entry.symbol);
         const itemName = item ? item.name : entry.symbol;
@@ -422,6 +445,8 @@ async function displayDetails(data, candles) {
         const row = document.createElement('tr')
         const username = await resolveUser(entry.user)
         row.dataset.username = username
+        row.dataset.symbol = entry.symbol ?? currentItemSymbol
+        row.dataset.price = entry.price
         const typeIcon = entry.type === 'buy' ? buyIcon : sellIcon
         const totalTitle = formatTotalTitle(entry.amount, entry.price);
         row.innerHTML = `
@@ -677,6 +702,7 @@ let lastUserOffersTarget = null;
 // Refresh button clears the cache and re-runs this function.
 async function displayUserOffers(userId, userName) {
     showingInitial = false;
+    setRoute('GE', null);
     document.getElementById('candlesChart').style.display = 'none';
     document.getElementById('volumeChart').style.display = 'none';
     document.getElementById('detailsTableItem').style.display = '';
@@ -793,6 +819,8 @@ async function displayUserOffers(userId, userName) {
     for (const entry of userOffers) {
         const row = document.createElement('tr');
         row.dataset.username = userName;
+        row.dataset.symbol = entry.symbol;
+        row.dataset.price = entry.price;
         const typeIcon = entry.type === 'buy' ? buyIcon : sellIcon;
         const totalTitle = formatTotalTitle(entry.amount, entry.price);
         row.innerHTML = `
@@ -1151,6 +1179,7 @@ document.getElementById('viewLatestOffers').addEventListener("click", function (
     document.getElementById('geNavigation').classList.remove("d-none")
     document.getElementById('geNavigation').classList.add("d-flex")
     document.getElementById('viewLatestOffers').style.display = 'none';
+    setRoute('GE', null);
     ViewInitialOffers();
 });
 
@@ -1302,6 +1331,94 @@ document.getElementById('detailsTable').querySelector('tbody').addEventListener(
         displayUserOffers(userCell.dataset.userId, userCell.textContent.trim());
     }
 });
+
+// ----- Right-click menu on offer rows ----------------------------------
+
+// Every offer row carries data-symbol and data-price. "Copy link" copies the
+// link to the row's item (#GE/<symbol>), "Copy text" the item name and price.
+let rowMenu = null;
+
+function closeRowMenu() {
+    rowMenu?.remove();
+    rowMenu = null;
+}
+
+document.getElementById('detailsTable').querySelector('tbody').addEventListener('contextmenu', (e) => {
+    const row = e.target.closest('tr[data-symbol]');
+    if (!row) return;
+    e.preventDefault();
+    closeRowMenu();
+
+    const item = items.find(i => i.symbol === row.dataset.symbol);
+    const name = item ? item.name : row.dataset.symbol;
+    const price = Number(row.dataset.price).toLocaleString('en-US');
+
+    const menu = document.createElement('div');
+    menu.className = 'dropdown-menu show shadow-sm ge-row-menu';
+    menu.setAttribute('role', 'menu');
+    menu.style.position = 'fixed';
+    const add = (label, text, done) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'dropdown-item';
+        button.setAttribute('role', 'menuitem');
+        button.textContent = label;
+        button.addEventListener('click', () => {
+            closeRowMenu();
+            copyText(text, done);
+        });
+        menu.appendChild(button);
+    };
+    add('Copy link', routeUrl('GE', row.dataset.symbol), 'Link copied');
+    add('Copy text', `${name} - ${price}`, 'Text copied');
+    document.body.appendChild(menu);
+
+    // Open at the pointer, kept inside the window.
+    const box = menu.getBoundingClientRect();
+    menu.style.left = `${Math.max(0, Math.min(e.clientX, window.innerWidth - box.width - 4))}px`;
+    menu.style.top = `${Math.max(0, Math.min(e.clientY, window.innerHeight - box.height - 4))}px`;
+    rowMenu = menu;
+});
+
+document.addEventListener('click', (e) => {
+    if (rowMenu && !rowMenu.contains(e.target)) closeRowMenu();
+});
+document.addEventListener('contextmenu', (e) => {
+    if (!e.defaultPrevented) closeRowMenu();
+});
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeRowMenu();
+});
+window.addEventListener('scroll', closeRowMenu, true);
+window.addEventListener('resize', closeRowMenu);
+
+async function copyText(text, done) {
+    try {
+        await navigator.clipboard.writeText(text);
+    } catch {
+        // No Clipboard API (plain http, or permission refused): copy through a
+        // hidden textarea instead.
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand('copy');
+        area.remove();
+    }
+    const toast = document.createElement('div');
+    toast.className = 'ge-copy-toast position-fixed bottom-0 start-50 translate-middle-x mb-4 px-3 py-2 rounded small shadow';
+    // The page's colours inverted, so it stands out in light and dark themes.
+    toast.style.background = 'var(--bs-emphasis-color)';
+    toast.style.color = 'var(--bs-body-bg)';
+    toast.style.zIndex = '1080';
+    toast.setAttribute('role', 'status');
+    toast.textContent = done;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 1500);
+}
 
 // ----- User filter ------------------------------------------------------
 

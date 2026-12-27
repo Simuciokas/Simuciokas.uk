@@ -10,6 +10,37 @@ var currentPage = "Puzzle"
 // if registration happens while that page is already visible).
 const firstShowCallbacks = new Map();
 
+// Links open a tab, or something on it: #Tab, or #Tab/<value> with the value
+// URI-encoded (a GE item's symbol, a clue's text). Modules register a handler
+// per tab with onRoute and keep the address current with setRoute, which, like
+// a tab switch, replaces the address instead of adding a history entry.
+const routeHandlers = new Map();
+// A link applied before its tab's module registered a handler waits here.
+let pendingRoute = null;
+
+export function onRoute(pageId, handler) {
+    routeHandlers.set(pageId, handler);
+    if (pendingRoute && pendingRoute.page === pageId) {
+        const { value } = pendingRoute;
+        pendingRoute = null;
+        handler(value);
+    }
+}
+
+export function setRoute(pageId, value) {
+    if (pageId !== currentPage) return;
+    history.replaceState(null, '', routeHash(pageId, value));
+}
+
+// The full link to a tab, or to something on it.
+export function routeUrl(pageId, value) {
+    return location.origin + location.pathname + routeHash(pageId, value);
+}
+
+function routeHash(pageId, value) {
+    return value == null || value === '' ? `#${pageId}` : `#${pageId}/${encodeURIComponent(value)}`;
+}
+
 export function onFirstShow(pageId, cb) {
     if (currentPage === pageId) {
         cb();
@@ -44,7 +75,10 @@ const autoFocusInputs = {
     HotCold: 'HotColdMap',
 };
 
-function changePage(page) {
+// `linked` is set when a link opens something on the page; the address then
+// stays as the link has it, and the tab's input isn't focused, which would open
+// its dropdown over what the link selected.
+function changePage(page, linked = false) {
     if (currentPage == page)
         return;
 
@@ -52,7 +86,7 @@ function changePage(page) {
     document.getElementById(page).style.display = ""
     currentPage = page
 
-    history.replaceState(null, null, `#${currentPage}`);
+    if (!linked) history.replaceState(null, null, `#${currentPage}`);
 
     const cb = firstShowCallbacks.get(page);
     if (cb) {
@@ -67,7 +101,7 @@ function changePage(page) {
     // typeaheads render their full candidate list against an empty query); on
     // tabs without such a handler it's a harmless no-op.
     const focusId = autoFocusInputs[page];
-    if (focusId) {
+    if (focusId && !linked) {
         requestAnimationFrame(() => {
             const el = document.getElementById(focusId);
             if (!el) return;
@@ -77,13 +111,27 @@ function changePage(page) {
     }
 }
 
-onDomReady(() => {
+function applyLink() {
     const hash = window.location.hash.substring(1)
     if (!hash) return
 
-    const radio = document.querySelector(`input.navRadio[value="${hash}"]`)
-    if (radio) {
-        radio.checked = true
-        changePage(hash)
+    const slash = hash.indexOf('/')
+    const page = slash < 0 ? hash : hash.slice(0, slash)
+    let value = null
+    if (slash >= 0) {
+        try { value = decodeURIComponent(hash.slice(slash + 1)) } catch { value = null }
     }
-});
+    const radio = Array.from(radios).find(r => r.value === page)
+    if (!radio) return
+
+    radio.checked = true
+    changePage(page, !!value)
+    if (!value) return
+    const handler = routeHandlers.get(page)
+    if (handler) handler(value)
+    else pendingRoute = { page, value }
+}
+
+onDomReady(applyLink);
+// A link pasted into the address bar while the page is open.
+window.addEventListener('hashchange', applyLink);

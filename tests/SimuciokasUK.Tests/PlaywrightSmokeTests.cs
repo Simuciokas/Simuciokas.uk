@@ -255,6 +255,19 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
     private async Task<(IBrowserContext, IPage)> OpenGeItemAsync(object offers, object candles)
     {
         var (ctx, page) = await _fx.NewPageAsync();
+        await MockGeItemAsync(ctx, offers, candles);
+
+        await page.GotoAsync("/Minescape#GE", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await page.Locator("#searchInput").FillAsync("Test Item");
+        await page.Locator("#searchResults div", new() { HasTextString = "Test Item" }).First.ClickAsync();
+        await Expect(page.Locator("#viewLatestOffers")).ToBeVisibleAsync(new() { Timeout = 10_000 });
+        return (ctx, page);
+    }
+
+    // Mocks the GE API with one item, "Test Item" (MS_TEST_ITEM), and its
+    // offers and daily chart.
+    private static async Task MockGeItemAsync(IBrowserContext ctx, object offers, object candles)
+    {
         var exchange = JsonSerializer.Serialize(new[] { new { symbol = "MS_TEST_ITEM", buy = new { name = "Test Item" } } });
         await ctx.RouteAsync(new System.Text.RegularExpressions.Regex(@"/exchange/$"), route =>
             route.FulfillAsync(new() { ContentType = "application/json", Body = exchange }));
@@ -264,12 +277,96 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
             route.FulfillAsync(new() { ContentType = "application/json", Body = JsonSerializer.Serialize(candles) }));
         await ctx.RouteAsync(new System.Text.RegularExpressions.Regex(@"/users/(\w+)$"), route =>
             route.FulfillAsync(new() { ContentType = "application/json", Body = JsonSerializer.Serialize(new { name = route.Request.Url.Split('/').Last() }) }));
+    }
 
-        await page.GotoAsync("/Minescape#GE", new() { WaitUntil = WaitUntilState.NetworkIdle });
+    private static readonly object TestItemOffers = new
+    {
+        buy = new[] { Offer("buy", 10, 220_000, "alice") },
+        sell = new[] { Offer("sell", 1, 1_000_000, "carol") },
+    };
+    private static readonly object TestItemCandles = new[]
+    {
+        new { timestamp = 1_790_000_000_000, open = 500_000, high = 500_000, low = 500_000, close = 500_000, volume = 2 },
+    };
+
+    [Fact]
+    public async Task GE_ItemLink_OpensTheItem_AndTheAddressFollowsTheView()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        await MockGeItemAsync(ctx, TestItemOffers, TestItemCandles);
+
+        await page.GotoAsync("/Minescape#GE/MS_TEST_ITEM", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await Expect(page.Locator("#viewLatestOffers")).ToBeVisibleAsync(new() { Timeout = 10_000 });
+        await Expect(page.Locator("#searchInput")).ToHaveValueAsync("Test Item");
+        await Expect(page.Locator("#detailsTable tbody tr")).ToHaveCountAsync(2);
+        Assert.EndsWith("/Minescape#GE/MS_TEST_ITEM", page.Url);
+
+        await page.Locator("#viewLatestOffers").ClickAsync();
+        await Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/Minescape#GE$"));
+
         await page.Locator("#searchInput").FillAsync("Test Item");
         await page.Locator("#searchResults div", new() { HasTextString = "Test Item" }).First.ClickAsync();
-        await Expect(page.Locator("#viewLatestOffers")).ToBeVisibleAsync(new() { Timeout = 10_000 });
-        return (ctx, page);
+        await Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/Minescape#GE/MS_TEST_ITEM$"));
+    }
+
+    [Fact]
+    public async Task GE_RowMenu_CopiesTheItemLinkAndText()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        await ctx.GrantPermissionsAsync(new[] { "clipboard-read", "clipboard-write" });
+        await MockGeItemAsync(ctx, TestItemOffers, TestItemCandles);
+        await page.GotoAsync("/Minescape#GE/MS_TEST_ITEM", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        var buyRow = page.Locator("#detailsTable tbody tr", new() { HasTextString = "alice" });
+        await Expect(buyRow).ToBeVisibleAsync(new() { Timeout = 10_000 });
+
+        await buyRow.ClickAsync(new() { Button = MouseButton.Right });
+        await page.Locator(".ge-row-menu button", new() { HasTextString = "Copy text" }).ClickAsync();
+        await Expect(page.Locator(".ge-copy-toast")).ToHaveTextAsync("Text copied");
+        Assert.Equal("Test Item - 220,000", await page.EvaluateAsync<string>("navigator.clipboard.readText()"));
+        await Expect(page.Locator(".ge-row-menu")).ToHaveCountAsync(0);
+
+        await buyRow.ClickAsync(new() { Button = MouseButton.Right });
+        await page.Locator(".ge-row-menu button", new() { HasTextString = "Copy link" }).ClickAsync();
+        var link = await page.EvaluateAsync<string>("navigator.clipboard.readText()");
+        Assert.EndsWith("/Minescape#GE/MS_TEST_ITEM", link);
+        Assert.StartsWith("http", link);
+
+        // Escape closes the menu without copying.
+        await buyRow.ClickAsync(new() { Button = MouseButton.Right });
+        await page.Keyboard.PressAsync("Escape");
+        await Expect(page.Locator(".ge-row-menu")).ToHaveCountAsync(0);
+    }
+
+    [Theory]
+    [InlineData("Anagram", "Carpet Ahoy", "solution-anagram-tip", "Varrock behind hole")]
+    [InlineData("Beacon", "Bur", "solution-beacon-tip", "Skills Necklace to Warrior's Guild / Taverley")]
+    [InlineData("Chest", "Careful! It might erupt at any time.", "solution-chest-tip", "Glory Amulet to Karamja")]
+    public async Task ClueLink_OpensTheEntry_AndPickingOneUpdatesTheAddress(string tab, string entry, string tipId, string tip)
+    {
+        var (ctx, page) = await OpenAsync($"/Minescape#{tab}/{Uri.EscapeDataString(entry)}");
+        await using var _ = ctx;
+
+        await Expect(page.Locator($"#{tab}")).ToBeVisibleAsync();
+        await Expect(page.Locator($"#{tab}Input")).ToHaveValueAsync(entry);
+        await Expect(page.Locator($"#{tipId}")).ToHaveTextAsync(tip);
+        await Expect(page.Locator($"#searchResults{tab}")).ToBeHiddenAsync();
+
+        // A link pasted into the address bar applies without a reload.
+        await page.EvaluateAsync($"location.hash = '#{tab}'");
+        await page.Locator($"#{tab}Input").FillAsync("");
+        await page.EvaluateAsync($"location.hash = '#{tab}/' + encodeURIComponent({JsonSerializer.Serialize(entry)})");
+        await Expect(page.Locator($"#{tab}Input")).ToHaveValueAsync(entry);
+
+        // Picking from the dropdown puts the entry in the address.
+        await page.EvaluateAsync($"history.replaceState(null, '', '#{tab}')");
+        await page.Locator($"#{tab}Input").FillAsync(entry);
+        await page.Locator($"#searchResults{tab} div").Filter(new()
+        {
+            HasTextRegex = new System.Text.RegularExpressions.Regex("^" + System.Text.RegularExpressions.Regex.Escape(entry) + "$"),
+        }).ClickAsync();
+        Assert.Equal($"#{tab}/{entry}", await page.EvaluateAsync<string>("decodeURIComponent(location.hash)"));
     }
 
     private static object Offer(string type, int amount, long price, string user) =>

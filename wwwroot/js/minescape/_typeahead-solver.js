@@ -5,6 +5,7 @@
 import database from './data.js';
 import { attachTypeahead } from './_typeahead.js';
 import { renderMapIframe } from './_solution.js';
+import { onRoute, setRoute } from './tabs.js';
 
 function capitalizeWords(str) {
     return str
@@ -16,6 +17,7 @@ function capitalizeWords(str) {
 /**
  * Wire a typeahead-driven clue solver.
  * @param {object} opts
+ * @param {string} opts.pageId          the tab, for links: #<pageId>/<entry> opens an entry
  * @param {string} opts.sourceKey       key into the data.js `database` (e.g. 'anagrams')
  * @param {string} opts.inputId         id of the <input> the user types into
  * @param {string} opts.resultsId       id of the <div> that holds the typeahead suggestions
@@ -30,23 +32,34 @@ export function createTypeaheadSolver(opts) {
         : null;
     const linkEl = document.getElementById(`solution-${opts.solutionPrefix}-url`);
 
+    const show = item => {
+        const dbItem = source[item];
+        if (!dbItem) return;
+
+        tipEl.innerText = dbItem.tip;
+        if (nameEl) {
+            nameEl.innerText = dbItem.id == null
+                ? 'Name not set in database'
+                : capitalizeWords(dbItem.id);
+        }
+        const url = renderMapIframe(`solution-${opts.solutionPrefix}-map`, dbItem.location);
+        linkEl.href = url;
+        linkEl.innerText = dbItem.location;
+        setRoute(opts.pageId, item);
+    };
+
     attachTypeahead({
         inputId: opts.inputId,
         resultsId: opts.resultsId,
         candidates: Object.keys(source),
-        onSelect: item => {
-            const dbItem = source[item];
-            if (!dbItem) return;
+        onSelect: show,
+    });
 
-            tipEl.innerText = dbItem.tip;
-            if (nameEl) {
-                nameEl.innerText = dbItem.id == null
-                    ? 'Name not set in database'
-                    : capitalizeWords(dbItem.id);
-            }
-            const url = renderMapIframe(`solution-${opts.solutionPrefix}-map`, dbItem.location);
-            linkEl.href = url;
-            linkEl.innerText = dbItem.location;
-        },
+    // A link to an entry fills the input and shows it, as if picked from the list.
+    onRoute(opts.pageId, item => {
+        if (!source[item]) return;
+        document.getElementById(opts.inputId).value = item;
+        document.getElementById(opts.resultsId).style.display = 'none';
+        show(item);
     });
 }
