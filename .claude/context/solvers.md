@@ -59,6 +59,10 @@ Required DOM in `Index.cshtml`: an input/results pair with the IDs above, plus a
 
 Per-item rows omit the Item TD; user-offers rows omit the User TD. The sort logic in `ge.js` accounts for this via `visibleHeaders.indexOf(clickedHeader)` rather than raw column-index math, so clicking a header in any view maps to the correct row cell.
 
+### Offers far from the market (per-item view)
+
+Absurd offers (1 gp buys on a 20M item, sells at 9.2 quintillion) are listed, not filtered: `findUnusualOffers` puts offers `UNUSUAL_FACTOR` (20) times off the market price into a collapsed row (`tr.ge-unusual-toggle`, rows below it `tr.ge-unusual`). The market price is the last real trade on the item's daily chart (`volume > 0`; the API returns a `close: -1` placeholder for untraded items). Without one, buys are compared with the cheapest sell and every sell stays visible, as the only sign of the price (the user's call, 2026-12-27). The cost: on the few untraded items where the sell is the absurd side (Garlic: buy 26, sell 1M), the realistic buy collapses. `applyUserFilter` hides collapsed rows unless `unusualShown`, and header sorting keeps the group under its row. Only the per-item view has an item's whole order book, so the latest and user-offers views don't collapse anything.
+
 ### Click affordances on cells
 
 - **Item cell** (`.ge-clickable-item` + `data-item-symbol`): clicking populates the search input with the item name and runs `selectItem` (same as picking from search results). One delegated `click` on `tbody` handles all rows.

@@ -33,6 +33,9 @@ let candleChart, volumeChart;
 // current offers) stay in the Set so the filter snaps back if the user
 // reappears on a different page.
 const hiddenUsers = new Set();
+// Whether the per-item view shows the offers far from the market price. Each
+// item opens with them collapsed.
+let unusualShown = false;
 const buyIcon = `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#4caf50" width="20" height="20">
   <path d="M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zm10-6V5H6v7H4v2h2v7h2v-7h8v7h2v-7h2v-2h-2zm-2 0H8V7h8v5z"/>
@@ -254,7 +257,7 @@ async function selectItem(item) {
 
         const [detailsData, candlesData] = await Promise.all([detailsPromise, candlesPromise]);
 
-        await displayDetails(detailsData);
+        await displayDetails(detailsData, candlesData);
         displayCandlestickChart(candlesData, item.name);
 
     } catch (error) {
@@ -337,7 +340,60 @@ async function displayInitial() {
     applyUserFilter();
 }
 
-async function displayDetails(data) {
+// Offers this far from the market price go into a collapsed row in the
+// per-item view: buys at 1/UNUSUAL_FACTOR of it or less, sells at
+// UNUSUAL_FACTOR times or more. They stay a click away rather than filtered out.
+const UNUSUAL_FACTOR = 20;
+
+// The market price is the item's last real trade on the daily chart (the chart
+// can hold a placeholder candle with no volume). Without one, buys are measured
+// against the cheapest sell and every sell stays visible: sells are the only
+// sign of the item's price then.
+function findUnusualOffers(data, candles) {
+    const trades = Array.isArray(candles) ? candles.filter(c => c.volume > 0 && c.close > 0) : [];
+    const lastTrade = trades.length
+        ? trades.reduce((a, b) => (b.timestamp > a.timestamp ? b : a)).close
+        : null;
+    const cheapestSell = Math.min(...data.sell.map(o => o.price));
+    const buyReference = lastTrade ?? (Number.isFinite(cheapestSell) ? cheapestSell : null);
+    const offers = new Set([
+        ...(buyReference ? data.buy.filter(o => o.price * UNUSUAL_FACTOR <= buyReference) : []),
+        ...(lastTrade ? data.sell.filter(o => o.price >= UNUSUAL_FACTOR * lastTrade) : []),
+    ]);
+    return { offers, lastTrade };
+}
+
+// The collapsed row: how many offers are far from the market price, and a
+// button that shows or hides them below it.
+function unusualToggleRow({ offers, lastTrade }) {
+    const row = document.createElement('tr');
+    row.className = 'ge-unusual-toggle';
+    const cell = document.createElement('td');
+    cell.colSpan = 6;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-link btn-sm p-0 align-baseline';
+    const label = () => `${unusualShown ? '▾ Hide' : '▸ Show'} ${offers.size} `
+        + `offer${offers.size === 1 ? '' : 's'} far from the market price`;
+    button.textContent = label();
+    button.setAttribute('aria-expanded', 'false');
+    button.addEventListener('click', () => {
+        unusualShown = !unusualShown;
+        button.textContent = label();
+        button.setAttribute('aria-expanded', String(unusualShown));
+        applyUserFilter();
+    });
+    const note = document.createElement('span');
+    note.className = 'text-body-secondary ms-2 small';
+    note.textContent = lastTrade !== null
+        ? `buys at 1/${UNUSUAL_FACTOR} or less, sells at ${UNUSUAL_FACTOR}× or more of the last trade (${formatNumber(lastTrade)})`
+        : `no trades yet: buys at 1/${UNUSUAL_FACTOR} or less of the cheapest sell`;
+    cell.append(button, note);
+    row.appendChild(cell);
+    return row;
+}
+
+async function displayDetails(data, candles) {
     await loadChartLibrary();
     showingInitial = false
     document.getElementById('detailsTableItem').style.display = 'none'
@@ -353,6 +409,8 @@ async function displayDetails(data) {
     tbody.innerHTML = ''
 
     const combined = [...data.buy, ...data.sell]
+    const unusual = findUnusualOffers(data, candles)
+    unusualShown = false
 
     // Resolve usernames for THIS item's offers in parallel — the per-item buy/sell
     // history may include users we haven't seen on the latest-offers page.
@@ -360,7 +418,7 @@ async function displayDetails(data) {
         [...new Set(combined.map(entry => entry.user))].map(entry => resolveUser(entry))
     )
 
-    for (const entry of combined) {
+    const offerRow = async entry => {
         const row = document.createElement('tr')
         const username = await resolveUser(entry.user)
         row.dataset.username = username
@@ -376,7 +434,20 @@ async function displayDetails(data) {
           <td class="ge-clickable-user" data-user-id="${entry.user}">${username}</td>
           <td data-timestamp="${entry.timestamp}">${new Date(entry.timestamp).toLocaleString()}</td>
         `
-        tbody.appendChild(row)
+        return row
+    }
+
+    // Offers near the market price first, then the collapsed row with the rest.
+    for (const entry of combined.filter(e => !unusual.offers.has(e))) {
+        tbody.appendChild(await offerRow(entry))
+    }
+    if (unusual.offers.size > 0) {
+        tbody.appendChild(unusualToggleRow(unusual))
+        for (const entry of combined.filter(e => unusual.offers.has(e))) {
+            const row = await offerRow(entry)
+            row.classList.add('ge-unusual')
+            tbody.appendChild(row)
+        }
     }
 
     table.style.display = 'table'
@@ -1155,7 +1226,7 @@ onDomReady(function () {
 
     function sortTableByHeader(clickedHeader) {
         const tbody = table.querySelector('tbody');
-        const rowsArray = Array.from(tbody.querySelectorAll('tr'));
+        const rowsArray = Array.from(tbody.querySelectorAll('tr:not(.ge-unusual-toggle)'));
 
         // Map the clicked header to its index AMONG VISIBLE HEADERS — that
         // matches the corresponding TD index in each row (rows have no cell
@@ -1189,7 +1260,12 @@ onDomReady(function () {
                 : bCell.innerText.trim().localeCompare(aCell.innerText.trim());
         });
 
-        rowsArray.forEach(row => tbody.appendChild(row));
+        // Offers far from the market price stay grouped under their collapsed row.
+        const isUnusual = row => row.classList.contains('ge-unusual');
+        rowsArray.filter(row => !isUnusual(row)).forEach(row => tbody.appendChild(row));
+        const toggle = tbody.querySelector('tr.ge-unusual-toggle');
+        if (toggle) tbody.appendChild(toggle);
+        rowsArray.filter(isUnusual).forEach(row => tbody.appendChild(row));
     }
 
     function updateSortIcons(activeHeader) {
@@ -1233,10 +1309,10 @@ function applyUserFilter() {
     const tbody = document.getElementById('detailsTable').querySelector('tbody');
     let hiddenCount = 0;
     tbody.querySelectorAll('tr').forEach(row => {
-        const user = row.dataset.username ?? '';
-        const hide = hiddenUsers.has(user);
-        row.style.display = hide ? 'none' : '';
-        if (hide) hiddenCount++;
+        const byUser = hiddenUsers.has(row.dataset.username ?? '');
+        const collapsed = row.classList.contains('ge-unusual') && !unusualShown;
+        row.style.display = byUser || collapsed ? 'none' : '';
+        if (byUser) hiddenCount++;
     });
 
     // Bottom-row badge (next to page numbers; only rendered in latest view).

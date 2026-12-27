@@ -250,6 +250,100 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
         await Expect(page.Locator("#detailsTable tbody")).ToContainTextAsync("Iron Ore");
     }
 
+    // Opens one item in the GE tab with its offers and daily chart mocked, and
+    // returns the page. Usernames resolve to the user id.
+    private async Task<(IBrowserContext, IPage)> OpenGeItemAsync(object offers, object candles)
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        var exchange = JsonSerializer.Serialize(new[] { new { symbol = "MS_TEST_ITEM", buy = new { name = "Test Item" } } });
+        await ctx.RouteAsync(new System.Text.RegularExpressions.Regex(@"/exchange/$"), route =>
+            route.FulfillAsync(new() { ContentType = "application/json", Body = exchange }));
+        await ctx.RouteAsync(new System.Text.RegularExpressions.Regex(@"/exchange/symbol/MS_TEST_ITEM$"), route =>
+            route.FulfillAsync(new() { ContentType = "application/json", Body = JsonSerializer.Serialize(offers) }));
+        await ctx.RouteAsync(new System.Text.RegularExpressions.Regex(@"/exchange/symbol/MS_TEST_ITEM/candles"), route =>
+            route.FulfillAsync(new() { ContentType = "application/json", Body = JsonSerializer.Serialize(candles) }));
+        await ctx.RouteAsync(new System.Text.RegularExpressions.Regex(@"/users/(\w+)$"), route =>
+            route.FulfillAsync(new() { ContentType = "application/json", Body = JsonSerializer.Serialize(new { name = route.Request.Url.Split('/').Last() }) }));
+
+        await page.GotoAsync("/Minescape#GE", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await page.Locator("#searchInput").FillAsync("Test Item");
+        await page.Locator("#searchResults div", new() { HasTextString = "Test Item" }).First.ClickAsync();
+        await Expect(page.Locator("#viewLatestOffers")).ToBeVisibleAsync(new() { Timeout = 10_000 });
+        return (ctx, page);
+    }
+
+    private static object Offer(string type, int amount, long price, string user) =>
+        new { type, amount, price, user, timestamp = 1_790_000_000_000 };
+
+    [Fact]
+    public async Task GE_ItemView_CollapsesOffersFarFromTheLastTrade()
+    {
+        var offers = new
+        {
+            buy = new[] { Offer("buy", 10, 220_000, "alice"), Offer("buy", 1, 1, "bob") },
+            sell = new[] { Offer("sell", 1, 1_000_000, "carol"), Offer("sell", 1, 13_900_000, "dave") },
+        };
+        var candles = new[] { new { timestamp = 1_790_000_000_000, open = 500_000, high = 500_000, low = 500_000, close = 500_000, volume = 2 } };
+        var (ctx, page) = await OpenGeItemAsync(offers, candles);
+        await using var _ = ctx;
+
+        var rows = page.Locator("#detailsTable tbody tr");
+        var toggle = page.Locator("tr.ge-unusual-toggle");
+        await Expect(rows).ToHaveCountAsync(5);
+        await Expect(toggle).ToContainTextAsync("Show 2 offers far from the market price");
+        await Expect(toggle).ToContainTextAsync("last trade (500.00k)");
+        await Expect(page.Locator("tr.ge-unusual", new() { HasTextString = "bob" })).ToBeHiddenAsync();
+        await Expect(page.Locator("tr.ge-unusual", new() { HasTextString = "dave" })).ToBeHiddenAsync();
+        await Expect(page.Locator("#detailsTable tbody tr:visible")).ToHaveCountAsync(3);
+
+        await toggle.Locator("button").ClickAsync();
+        await Expect(toggle).ToContainTextAsync("Hide 2 offers");
+        await Expect(page.Locator("#detailsTable tbody tr:visible")).ToHaveCountAsync(5);
+
+        // Sorting by price keeps the far-off offers under their row.
+        await page.Locator("#detailsTable th", new() { HasTextString = "Price" }).ClickAsync();
+        await Expect(rows.Nth(2)).ToHaveClassAsync("ge-unusual-toggle");
+        await Expect(rows.Nth(0)).ToContainTextAsync("220");
+        await Expect(rows.Nth(3)).ToContainTextAsync("bob");
+    }
+
+    [Fact]
+    public async Task GE_ItemView_WithoutTrades_CollapsesOnlyBuysFarBelowTheCheapestSell()
+    {
+        var offers = new
+        {
+            buy = new[] { Offer("buy", 1, 1, "bob"), Offer("buy", 1, 500, "erin") },
+            sell = new[] { Offer("sell", 1, 20_000_000, "carol") },
+        };
+        // The chart's placeholder candle when nothing has traded.
+        var candles = new[] { new { timestamp = 1_790_000_000_000, open = -1, high = -1, low = -1, close = -1, volume = 0 } };
+        var (ctx, page) = await OpenGeItemAsync(offers, candles);
+        await using var _ = ctx;
+
+        var toggle = page.Locator("tr.ge-unusual-toggle");
+        await Expect(toggle).ToContainTextAsync("Show 2 offers far from the market price");
+        await Expect(toggle).ToContainTextAsync("no trades yet");
+        // The sell is the only sign of the price, so it stays visible above the row.
+        await Expect(page.Locator("#detailsTable tbody tr:visible")).ToHaveCountAsync(2);
+        await Expect(page.Locator("#detailsTable tbody tr").First).ToContainTextAsync("carol");
+    }
+
+    [Fact]
+    public async Task GE_ItemView_HasNoCollapsedRow_WhenEveryOfferIsNearTheMarket()
+    {
+        var offers = new
+        {
+            buy = new[] { Offer("buy", 5, 90, "alice") },
+            sell = new[] { Offer("sell", 5, 110, "carol") },
+        };
+        var candles = new[] { new { timestamp = 1_790_000_000_000, open = 100, high = 100, low = 100, close = 100, volume = 9 } };
+        var (ctx, page) = await OpenGeItemAsync(offers, candles);
+        await using var _ = ctx;
+
+        await Expect(page.Locator("#detailsTable tbody tr")).ToHaveCountAsync(2);
+        await Expect(page.Locator("tr.ge-unusual-toggle")).ToHaveCountAsync(0);
+    }
+
     [Fact]
     public async Task GE_ShowsBannerWhenApiFails()
     {
