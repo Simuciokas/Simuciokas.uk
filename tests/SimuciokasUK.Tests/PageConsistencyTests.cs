@@ -30,10 +30,10 @@ public sealed class PageConsistencyTests : IClassFixture<TestApplicationFactory>
             .Select(m => m.Groups[1].Value)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        // SuggestionTypes.Allowed includes "Other" which is a fallback suggestion
-        // type with no nav radio of its own — exclude it from the comparison.
+        // SuggestionTypes.WithoutTab ("Other", "MapPin") have no nav radio of
+        // their own — exclude them from the comparison.
         var expected = SuggestionTypes.Allowed
-            .Where(t => !string.Equals(t, "Other", StringComparison.OrdinalIgnoreCase))
+            .Where(SuggestionTypes.HasTab)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         Assert.Equal(expected.OrderBy(s => s), pageValues.OrderBy(s => s));
@@ -55,7 +55,7 @@ public sealed class PageConsistencyTests : IClassFixture<TestApplicationFactory>
 
         // Lower-case tab name → expected file name (kebab/lowercase).
         var expectedFiles = SuggestionTypes.Allowed
-            .Where(t => !string.Equals(t, "Other", StringComparison.OrdinalIgnoreCase))
+            .Where(SuggestionTypes.HasTab)
             .Select(t => t.ToLowerInvariant())
             .Concat(new[] { "data", "tabs" })
             .ToHashSet(StringComparer.OrdinalIgnoreCase);

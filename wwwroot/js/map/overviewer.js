@@ -144,7 +144,8 @@ overviewer.util = {
 
                 var ovconf = currTileset.tileSetConfig;
 
-                w_coords = overviewer.util.fromLatLngToWorld(latlng.lat, latlng.lng, ovconf);
+                // Same height as the URL and the right-click menu, so all three agree.
+                w_coords = overviewer.util.fromLatLngToWorld(latlng.lat, latlng.lng, ovconf, overviewer.util.hashY);
 
                 var r_x = Math.floor(Math.floor(w_coords.x / 16.0) / 32.0);
                 var r_z = Math.floor(Math.floor(w_coords.z / 16.0) / 32.0);
@@ -498,7 +499,14 @@ overviewer.util = {
                             } else {
                                 m_icon = icon;
                             }
-                            let new_marker = new L.marker(latlng, {icon: m_icon, title: db.hovertext});
+                            // pin: what the right-click menu (context-menu.js) shows and reports.
+                            let new_marker = new L.marker(latlng, {icon: m_icon, title: db.hovertext, pin: {
+                                text: db.text,
+                                icon: db.icon || marker_entry.icon,
+                                category: marker_entry.displayName,
+                                groupName: marker_entry.groupName,
+                                x: db.x, y: db.y, z: db.z,
+                            }});
                             if (marker_entry.createInfoWindow) {
                                 new_marker.bindPopup(db.text);
                             }
@@ -780,9 +788,21 @@ overviewer.util = {
             }
         }
     },
+    'formatHash': function(x, y, z, zoom, w, maptype) {
+        return "#/" + Math.floor(x) + "/" + Math.floor(y) + "/" + Math.floor(z) + "/" + zoom + "/" + encodeURI(w) + "/" + encodeURI(maptype);
+    },
+    /**
+     * The map's current zoom as the hash writes it: 'max', 'min', or
+     * negative steps out from the most zoomed-in level.
+     */
+    'hashZoom': function(ovconf) {
+        var zoom = overviewer.map.getZoom();
+        if (zoom >= ovconf.maxZoom) return 'max';
+        if (zoom <= ovconf.minZoom) return 'min';
+        return zoom - ovconf.maxZoom;
+    },
     'setHash': function(x, y, z, zoom, w, maptype)    {
-        // save this info is a nice easy to parse format
-        var newHash = "#/" + Math.floor(x) + "/" + Math.floor(y) + "/" + Math.floor(z) + "/" + zoom + "/" + encodeURI(w) + "/" + encodeURI(maptype);
+        var newHash = overviewer.util.formatHash(x, y, z, zoom, w, maptype);
         overviewer.util.lastHash = newHash; // this should not trigger initHash
         window.location.replace(newHash);
     },
@@ -800,17 +820,8 @@ overviewer.util = {
                 overviewer.map.getCenter().lng,
                 ovconf,
                 overviewer.util.hashY);
-        var zoom = overviewer.map.getZoom();
-
-        if (zoom >= ovconf.maxZoom) {
-            zoom = 'max';
-        } else if (zoom <= ovconf.minZoom) {
-            zoom = 'min';
-        } else {
-            // default to (map-update friendly) negative zooms
-            zoom -= ovconf.maxZoom;
-        }
-        overviewer.util.setHash(coordinates.x, coordinates.y, coordinates.z, zoom, currWorld, ovconf.path);
+        overviewer.util.setHash(coordinates.x, coordinates.y, coordinates.z,
+                overviewer.util.hashZoom(ovconf), currWorld, ovconf.path);
     },
     'goToHash': function() {
         // Note: the actual data begins at coords[1], coords[0] is empty.
@@ -883,12 +894,12 @@ overviewer.util = {
                 iconSize: [32, 37],
                 iconAnchor: [15, 33],
             });
+            // bubblingMouseEvents: a right-click reaches the map's menu
+            // (context-menu.js), which offers to hide this marker.
             var locationm = L.marker(latlngcoords, {  icon: locationIcon,
-                                                title: "Linked location"});
+                                                title: "Linked location",
+                                                bubblingMouseEvents: true});
             overviewer.collections.locationMarker = locationm
-            overviewer.collections.locationMarker.on('contextmenu', function(ev) {
-               overviewer.collections.locationMarker.remove();
-            });
             overviewer.collections.locationMarker.on('click', function(ev) {
                 overviewer.map.setView(ev.latlng);
             });

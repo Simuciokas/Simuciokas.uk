@@ -117,6 +117,22 @@ public sealed class SuggestionEndpointsTests : IClassFixture<TestApplicationFact
     }
 
     [Fact]
+    public async Task MapPinSuggestion_IsStoredWithItsType()
+    {
+        var client = ClientForIp("198.51.100.7");
+
+        var response = await client.PostAsync("/api/v2/suggestion/MapPin", FormWith("Pin report\nPin: Brimhaven Charter"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var conn = new SqliteConnection($"Data Source={_factory.DbPath}");
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT Type FROM Suggestions WHERE IPAddress = @ip ORDER BY Id DESC LIMIT 1;";
+        cmd.Parameters.AddWithValue("@ip", "198.51.100.7");
+        Assert.Equal("MapPin", cmd.ExecuteScalar() as string);
+    }
+
+    [Fact]
     public async Task ValidSuggestion_WithImageAttachment_PersistsPathAndFile()
     {
         var client = ClientForIp("198.51.100.10");

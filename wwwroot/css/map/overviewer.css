@@ -199,3 +199,216 @@ div.worldcontrol select {
 #mcmap.no-overlay .leaflet-control-layers {
     display: none;
 }
+
+/* Right-click menu, its dialogs and the "Copied" notice (context-menu.js).
+   Colours follow the site's light/dark setting: context-menu.js puts it on
+   <html data-bs-theme>, and the dark values are Bootstrap 5.3's, as on /Minescape. */
+.ov-menu,
+.ov-dialog,
+.ov-toast {
+    --ov-bg: #fff;
+    --ov-fg: #222;
+    --ov-muted: #666;
+    --ov-border: #bbb;
+    --ov-hover: #e8eefc;
+    --ov-field-bg: #fff;
+    --ov-button-bg: #f5f5f5;
+    --ov-primary: #2563eb;
+    --ov-ok: #15803d;
+    --ov-error: #b91c1c;
+    color-scheme: light;
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--ov-fg);
+}
+
+[data-bs-theme="dark"] .ov-menu,
+[data-bs-theme="dark"] .ov-dialog,
+[data-bs-theme="dark"] .ov-toast {
+    --ov-bg: #212529;
+    --ov-fg: #dee2e6;
+    --ov-muted: #adb5bd;
+    --ov-border: #495057;
+    --ov-hover: #2b3035;
+    --ov-field-bg: #212529;
+    --ov-button-bg: #343a40;
+    --ov-primary: #0d6efd;
+    --ov-ok: #75b798;
+    --ov-error: #ea868f;
+    color-scheme: dark;
+}
+
+.ov-menu {
+    position: fixed;
+    z-index: 2000;
+    min-width: 220px;
+    padding: 4px 0;
+    background: var(--ov-bg);
+    border: 1px solid var(--ov-border);
+    border-radius: 6px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+.ov-menu-item {
+    display: block;
+    width: 100%;
+    padding: 6px 14px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.ov-menu-item:hover,
+.ov-menu-item:focus {
+    background: var(--ov-hover);
+    outline: none;
+}
+
+.ov-dialog {
+    width: min(440px, calc(100vw - 32px));
+    padding: 16px 20px;
+    border: 1px solid var(--ov-border);
+    border-radius: 8px;
+    background: var(--ov-bg);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+}
+
+.ov-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.4);
+}
+
+.ov-dialog h2 {
+    margin: 0 0 12px;
+    font-size: 18px;
+}
+
+.ov-dialog label {
+    display: block;
+    margin-bottom: 10px;
+}
+
+.ov-dialog input[type="text"],
+.ov-dialog select,
+.ov-dialog textarea {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 4px;
+    padding: 6px 8px;
+    border: 1px solid var(--ov-border);
+    border-radius: 4px;
+    background: var(--ov-field-bg);
+    color: var(--ov-fg);
+    font: inherit;
+}
+
+.ov-dialog ::placeholder {
+    color: var(--ov-muted);
+}
+
+.ov-dialog textarea {
+    min-height: 80px;
+    resize: vertical;
+}
+
+.ov-hint {
+    margin: 2px 0 0;
+    color: var(--ov-muted);
+    font-size: 12px;
+}
+
+.ov-pins {
+    max-height: 240px;
+    margin: 0 0 10px;
+    padding: 0;
+    overflow-y: auto;
+    border: 0;
+}
+
+.ov-pins legend {
+    margin-bottom: 4px;
+    padding: 0;
+}
+
+.ov-dialog .ov-pin {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 4px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.ov-dialog .ov-pin:hover {
+    background: var(--ov-hover);
+}
+
+.ov-pin img {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+}
+
+.ov-pin small {
+    color: var(--ov-muted);
+}
+
+.ov-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.ov-buttons button {
+    padding: 6px 14px;
+    border: 1px solid var(--ov-border);
+    border-radius: 4px;
+    background: var(--ov-button-bg);
+    color: var(--ov-fg);
+    font: inherit;
+    cursor: pointer;
+}
+
+.ov-buttons button[type="submit"] {
+    border-color: var(--ov-primary);
+    background: var(--ov-primary);
+    color: #fff;
+}
+
+.ov-buttons button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.ov-status {
+    min-height: 1.4em;
+    margin: 8px 0 0;
+}
+
+.ov-status.ok {
+    color: var(--ov-ok);
+}
+
+.ov-status.error {
+    color: var(--ov-error);
+}
+
+/* Dark in both themes: it sits over the map, not on a panel. */
+.ov-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    z-index: 2000;
+    max-width: calc(100vw - 32px);
+    padding: 8px 14px;
+    transform: translateX(-50%);
+    border-radius: 6px;
+    background: rgba(20, 20, 20, 0.9);
+    color: #fff;
+    overflow-wrap: anywhere;
+}

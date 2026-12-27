@@ -42,7 +42,7 @@ All endpoints (except `/healthz` and Razor pages) live as extension methods in `
 - `GET /api/feedback/needed` — boolean: whether this IP has no rating in the last 90 days. The site's own pages no longer call either feedback endpoint (the prompt was removed from `main.js`); both stay deployed.
 - `POST /api/csp-report` — endpoint for the `report-uri` directive in the CSP header. Parses + logs any violation body as a `Warning` (under `RequestScope.ClientIp`). Capped at 8 KB body. See `static-files.md` for the worker's separate CSP.
 
-`{type}` must be in `SuggestionTypes.Allowed` (case-insensitive): `Map, Cypher, Anagram, Puzzle, Light, Beacon, Chest, HotCold, GE, Other`. When adding a new clue feature you must update that array AND the navigation radio buttons in `Pages/Minescape/Index.cshtml`. There is a `PageConsistencyTests` test that asserts this.
+`{type}` must be in `SuggestionTypes.Allowed` (case-insensitive): `Map, Cypher, Anagram, Puzzle, Light, Beacon, Chest, HotCold, GE, Other, MapPin` (`Other` and `MapPin` have no tab: `SuggestionTypes.WithoutTab`). When adding a new clue feature you must update that array AND the navigation radio buttons in `Pages/Minescape/Index.cshtml`. There is a `PageConsistencyTests` test that asserts this.
 
 The legacy JSON `/api/suggestion/{type}` route was removed — only the v2 multipart route remains.
 

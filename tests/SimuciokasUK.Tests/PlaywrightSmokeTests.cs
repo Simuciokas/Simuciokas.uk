@@ -448,6 +448,177 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
         Assert.Equal(hash, new Uri(page.Url).Fragment);
     }
 
+    // ---------- Map right-click menu ----------
+
+    // At max zoom a block is many pixels wide, so the centre pixel is inside
+    // the linked block even though Leaflet rounds the view to whole pixels.
+    private const string MaxZoomCoords = "#/-2004/64/-369/max/minescape/minescape";
+
+    private static async Task RightClickAsync(IPage page, string pointExpression)
+    {
+        var xy = await page.EvaluateAsync<double[]>($@"() => {{
+            const p = {pointExpression};
+            const box = overviewer.map.getContainer().getBoundingClientRect();
+            return [box.left + p.x, box.top + p.y];
+        }}");
+        await page.Mouse.ClickAsync((float)xy[0], (float)xy[1], new() { Button = MouseButton.Right });
+        await Expect(page.Locator(".ov-menu")).ToBeVisibleAsync();
+    }
+
+    private static Task RightClickCentreAsync(IPage page) =>
+        RightClickAsync(page, "overviewer.map.getSize().divideBy(2)");
+
+    // Captures what the menu sends instead of storing it, so the test can run
+    // against dev without leaving rows behind.
+    private static async Task<List<string>> CaptureMapPinPostsAsync(IBrowserContext ctx)
+    {
+        var notes = new List<string>();
+        await ctx.RouteAsync("**/api/v2/suggestion/MapPin", async route =>
+        {
+            notes.Add(route.Request.PostData ?? "");
+            await route.FulfillAsync(new() { ContentType = "application/json", Body = "{\"message\":\"Thank you!\"}" });
+        });
+        return notes;
+    }
+
+    [Fact]
+    public async Task Map_RightClick_CopiesLink_AndHidesTheLinkedMarker()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        await ctx.GrantPermissionsAsync(new[] { "clipboard-read", "clipboard-write" });
+        await OpenMapAsync(page, "/Map" + MaxZoomCoords);
+
+        await RightClickCentreAsync(page);
+        await page.Locator(".ov-menu").GetByText("Copy link to this position").ClickAsync();
+        Assert.Equal(_fx.BaseUrl + "/Map" + MaxZoomCoords,
+            await page.EvaluateAsync<string>("() => navigator.clipboard.readText()"));
+        await Expect(page.Locator(".ov-menu")).ToHaveCountAsync(0);
+
+        // The centre is also where the link's "Linked location" marker stands.
+        await RightClickCentreAsync(page);
+        await page.Locator(".ov-menu").GetByText("Hide the linked-location marker").ClickAsync();
+        Assert.False(await page.EvaluateAsync<bool>(
+            "() => overviewer.map.hasLayer(overviewer.collections.locationMarker)"));
+    }
+
+    // The theme main.js stores in localStorage "theme"; unset or "auto" means
+    // the system's. Dark is Bootstrap's body background, as on /Minescape.
+    [Theory]
+    [InlineData("dark", "light", "rgb(33, 37, 41)")]
+    [InlineData("light", "dark", "rgb(255, 255, 255)")]
+    [InlineData("auto", "dark", "rgb(33, 37, 41)")]
+    [InlineData(null, "dark", "rgb(33, 37, 41)")]
+    [InlineData(null, "light", "rgb(255, 255, 255)")]
+    public async Task Map_MenuAndDialogs_FollowTheSiteTheme(string? stored, string system, string background)
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        await page.EmulateMediaAsync(new() { ColorScheme = system == "dark" ? ColorScheme.Dark : ColorScheme.Light });
+        if (stored != null)
+            await ctx.AddInitScriptAsync($"localStorage.setItem('theme', '{stored}')");
+        await OpenMapAsync(page, "/Map" + MaxZoomCoords);
+
+        await RightClickCentreAsync(page);
+        Assert.Equal(background, await page.Locator(".ov-menu").EvaluateAsync<string>("e => getComputedStyle(e).backgroundColor"));
+        await page.Locator(".ov-menu").GetByText("Suggest a pin here…").ClickAsync();
+        Assert.Equal(background, await page.Locator("dialog.ov-dialog").EvaluateAsync<string>("e => getComputedStyle(e).backgroundColor"));
+    }
+
+    [Fact]
+    public async Task Map_FollowsAThemeChangeMadeOnAnotherPage()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Light });
+        await OpenMapAsync(page, "/Map");
+        await Expect(page.Locator("html")).ToHaveAttributeAsync("data-bs-theme", "light");
+
+        // As if the theme switcher on /Minescape were used in another tab.
+        var other = await ctx.NewPageAsync();
+        await other.GotoAsync("/Privacy");
+        await other.EvaluateAsync("() => localStorage.setItem('theme', 'dark')");
+
+        await Expect(page.Locator("html")).ToHaveAttributeAsync("data-bs-theme", "dark");
+    }
+
+    [Fact]
+    public async Task Map_SuggestPin_SendsPositionCategoryAndName()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        var notes = await CaptureMapPinPostsAsync(ctx);
+        await OpenMapAsync(page, "/Map" + MaxZoomCoords);
+
+        await RightClickCentreAsync(page);
+        await page.Locator(".ov-menu").GetByText("Suggest a pin here…").ClickAsync();
+        var dialog = page.Locator("dialog.ov-dialog");
+        await Expect(dialog.Locator("input[name=position]")).ToHaveValueAsync("-2004, 64, -369");
+
+        await dialog.Locator("select[name=category]").SelectOptionAsync("Teleports Cape");
+        await dialog.Locator("input[name=name]").FillAsync("Test pin");
+
+        // A position that isn't three whole numbers is refused before sending.
+        await dialog.Locator("input[name=position]").FillAsync("-2004, 64");
+        await dialog.GetByText("Send").ClickAsync();
+        Assert.Empty(notes);
+
+        await dialog.Locator("input[name=position]").FillAsync("-2004, 70, -369");
+        await dialog.GetByText("Send").ClickAsync();
+        await Expect(dialog.Locator(".ov-status")).ToHaveTextAsync("Thank you!");
+        await Expect(page.Locator("dialog.ov-dialog")).ToHaveCountAsync(0);
+
+        var note = Assert.Single(notes);
+        Assert.Contains("Suggested pin", note);
+        Assert.Contains("Position: -2004, 70, -369", note);
+        Assert.Contains("Category: Teleports Cape", note);
+        Assert.Contains("Name: Test pin", note);
+        Assert.Contains("Map: " + _fx.BaseUrl + "/Map#/-2004/70/-369/max/minescape/minescape", note);
+    }
+
+    [Fact]
+    public async Task Map_RightClickOnOverlappingPins_ReportsTheChosenOne()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        var notes = await CaptureMapPinPostsAsync(ctx);
+        // Zoomed right out, so pins pile up on each other.
+        await OpenMapAsync(page, "/Map#/-1155/70/373/min/minescape/minescape");
+
+        // The drawn pin with the most other pins within the menu's 20 px.
+        await RightClickAsync(page, @"(() => {
+            const map = overviewer.map, size = map.getSize(), points = [];
+            for (const g of Object.values(overviewer.current_layer.minescape.tileSetConfig.marker_groups))
+                if (map.hasLayer(g)) g.eachLayer(m => {
+                    const p = map.latLngToContainerPoint(m.getLatLng());
+                    if (p.x > 40 && p.y > 40 && p.x < size.x - 300 && p.y < size.y - 40) points.push(p);
+                });
+            let best = null, bestCount = 0;
+            for (const p of points) {
+                const n = points.filter(q => q.distanceTo(p) <= 20).length;
+                if (n > bestCount) { best = p; bestCount = n; }
+            }
+            return best;
+        })()");
+
+        await page.Locator(".ov-menu-item", new() { HasTextString = "Something wrong with a pin here?" }).ClickAsync();
+        var options = page.Locator("dialog.ov-dialog .ov-pin");
+        Assert.True(await options.CountAsync() >= 2, "expected several pins to choose from");
+        foreach (var option in await options.AllAsync())
+            await Expect(option.Locator("img")).ToHaveAttributeAsync("src", new System.Text.RegularExpressions.Regex(@"\.png$"));
+
+        var chosen = await options.Nth(1).EvaluateAsync<string>("o => o.querySelector('span').firstChild.textContent");
+        await options.Nth(1).ClickAsync();
+        await page.Locator("dialog.ov-dialog textarea[name=problem]").FillAsync("It is in the wrong place");
+        await page.Locator("dialog.ov-dialog").GetByText("Send").ClickAsync();
+        await Expect(page.Locator("dialog.ov-dialog")).ToHaveCountAsync(0);
+
+        var note = Assert.Single(notes);
+        Assert.Contains("Pin report", note);
+        Assert.Contains("Pin: " + chosen + " (", note);
+        Assert.Contains("Problem: It is in the wrong place", note);
+    }
+
     [Fact]
     public async Task Map_ScreenToWorldConversion_InvertsWorldToScreen()
     {

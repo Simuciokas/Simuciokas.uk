@@ -25,12 +25,12 @@ Defined in `Helpers/SuggestionEndpoints.cs`. Antiforgery is disabled on this rou
 
 ### Allowed types
 
-`SuggestionTypes.Allowed` (case-insensitive): `Map, Cypher, Anagram, Puzzle, Light, Beacon, Chest, HotCold, GE, Other`.
+`SuggestionTypes.Allowed` (case-insensitive): `Map, Cypher, Anagram, Puzzle, Light, Beacon, Chest, HotCold, GE, Other, MapPin`. `Other` and `MapPin` are in `SuggestionTypes.WithoutTab`: `Other` comes from the Minescape page's suggestion button when no tab applies, `MapPin` from the `/Map` right-click menu (pin suggestions and pin reports; see map-pages.md).
 
 When adding a new clue feature:
 1. Add the type to `SuggestionTypes.Allowed`.
 2. Add a corresponding `<input type="radio" name="suggestionType" value="...">` in `Pages/Minescape/Index.cshtml` nav.
-3. `PageConsistencyTests` asserts these two stay in sync.
+3. `PageConsistencyTests` asserts these two stay in sync. A type sent from somewhere other than a tab goes in `SuggestionTypes.WithoutTab` instead of getting a radio.
 
 ### UploadOptions
 

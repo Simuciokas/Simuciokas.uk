@@ -54,5 +54,5 @@ These come up repeatedly — call out the matching context file before editing.
 - **JS bundle runs in strict mode** (loaded as `<script type="module">`). Implicit globals throw. Use `onDomReady` from `_dom.js` instead of `DOMContentLoaded` because `data.js` uses top-level await. See [client-bundle.md](.claude/context/client-bundle.md).
 - **`npm run build` is not automatic.** `dotnet watch run` does not rebuild the JS bundle. Run it manually after editing anything under `wwwroot/js/minescape/`.
 - **Static file alias order matters.** Parent prefixes before children. See [static-files.md](.claude/context/static-files.md).
-- **Adding a new clue feature**: update `SuggestionTypes.Allowed`, the radio nav in `Pages/Minescape/Index.cshtml`, and import in `_entry.js`. `PageConsistencyTests` will fail if any of these drift.
+- **Adding a new clue feature**: update `SuggestionTypes.Allowed`, the radio nav in `Pages/Minescape/Index.cshtml`, and import in `_entry.js`. `PageConsistencyTests` will fail if any of these drift. A suggestion type with no tab (like `MapPin` from the map's right-click menu) goes in `SuggestionTypes.WithoutTab` instead.
 - **`asp-append-version="true"`** on static `<link>`/`<script>` tags is what makes `Cache-Control: immutable` safe. Don't strip it.

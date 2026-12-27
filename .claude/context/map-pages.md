@@ -26,6 +26,14 @@ The `<head>` scripts (all `defer`, all `asp-append-version="true"`):
 
 Static data files (markers, tiles) live under `wwwroot/databases/map/` and are mounted at `/Data/map/...` and `/Map/Data/map/...`. Case-insensitive on the live host. See `static-files.md`.
 
+## Right-click menu
+
+[`context-menu.js`](../../wwwroot/js/map/context-menu.js) (loaded on `/Map` in both modes) opens on right-click or long-press: copy a `/Map#/...` link to the spot, "Suggest a pin here…", and, when pins are drawn within 20 px of the click, "Something wrong with this pin?" with a picker showing each pin's icon, label and category. A "Copy position" entry (`x, y, z`, Y from `overviewer.util.hashY`) is commented out at the end of the list in `openMenu`; uncomment it to bring it back as the last entry. Both dialogs POST to `/api/v2/suggestion/MapPin` (the suggestion endpoint; 5 per hour per visitor; it would need a Turnstile token if `Turnstile:Enabled` is turned on, and the map page has no widget).
+
+- Leaflet doesn't pass a right-click on a marker up to the map, so each pin gets its own `contextmenu` listener. Pins carry `options.pin` (`text`, `icon`, `category`, `groupName`, `x`, `y`, `z`), set where `overviewer.js` creates them.
+- The "Linked location" marker uses `bubblingMouseEvents: true`, so a right-click on it opens the map's menu, which then offers to hide it.
+- The menu, dialogs and toast are plain DOM appended to `<body>` (no Bootstrap on this page), styled by the `.ov-*` rules in `overviewer.css`. They follow the site's light/dark setting: the page doesn't load `main.js`, so `context-menu.js` reads the same `localStorage["theme"]` (light, dark, auto/unset = system), sets `<html data-bs-theme>`, and re-applies on `storage` and system-theme changes. The dark colours are Bootstrap 5.3's, as on `/Minescape`.
+
 ## Coordinates in the URL hash
 
 `#/x/y/z/zoom/world/tileset` is turned into a map position by `fromWorldToLatLng` and written back from the map centre by `fromLatLngToWorld` on every `moveend`. The two must stay exact inverses:
