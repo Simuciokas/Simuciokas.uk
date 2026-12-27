@@ -4,8 +4,12 @@ Read this when deploying changes to dev or prod.
 
 ## Environments
 
-- **Dev**: https://dev.simuciokas.uk — Linux VM, served from a Cloudflared tunnel pointing at `kestrel-dev.service`. App dir `/var/www/app-dev/`. Hot environment for visual verification.
-- **Prod**: https://simuciokas.uk — same VM, `kestrel.service`, app dir `/var/www/app/`.
+- **Dev**: https://dev.simuciokas.uk — Linux VM, served from a Cloudflared tunnel pointing at `kestrel-dev.service` (localhost:5001). App dir `/var/www/app-dev/`. Hot environment for visual verification.
+- **Prod**: https://simuciokas.uk — same VM, `kestrel-app.service` (localhost:5000), app dir `/var/www/app/`.
+
+The port comes from `Kestrel:Endpoints` in each app dir's own `appsettings.json`; `--urls` is ignored. The repo's `appsettings.json` says 5001, so a prod deploy must not copy it over prod's as-is: prod would fail to bind (dev holds 5001) and restart every 10 s. Keep prod's endpoint at 5000.
+
+Both units have `Restart=always`, so without sudo a restart is `kill -INT $(systemctl show -p MainPID --value kestrel-dev)`; systemd starts it again about 10 s later.
 
 VM SSH host, user, and password live in Claude's auto-memory (`~/.claude/.../memory/dev_environment.md`) — kept out of this repo deliberately.
 
@@ -61,7 +65,7 @@ This means a fresh deploy against the real prod DB is safe — versioning catche
 `appsettings.json` is checked in. The `Turnstile:SecretKey` placeholder is an empty string today — do NOT paste the real key there. When the time comes to enable Turnstile:
 
 - **Dev (local)**: `dotnet user-secrets set "Turnstile:SecretKey" "<key>"` in the project dir. User Secrets live outside the repo (`%APPDATA%\Microsoft\UserSecrets\...` on Windows).
-- **VM (dev + prod)**: add an `Environment=` line to the relevant systemd unit (`kestrel-dev.service`, `kestrel.service`):
+- **VM (dev + prod)**: add an `Environment=` line to the relevant systemd unit (`kestrel-dev.service`, `kestrel-app.service`):
   ```
   Environment=Turnstile__SiteKey=...
   Environment=Turnstile__SecretKey=...
