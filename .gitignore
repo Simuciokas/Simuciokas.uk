@@ -365,6 +365,9 @@ FodyWeavers.xsd
 /app.db-*
 /uploads/
 
+# The map tile copies (Helpers/MapTiles.cs), on the server only.
+/map-tiles
+
 # Local Claude Code settings (machine-specific permissions / hooks). The rest of
 # .claude/ (CLAUDE.md, context/*.md) is intentionally tracked.
 .claude/settings.local.json

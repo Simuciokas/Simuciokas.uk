@@ -2,6 +2,7 @@
 @model SimuciokasUK.Pages.Map.IndexModel
 @inject Microsoft.AspNetCore.Mvc.ViewFeatures.IFileVersionProvider FileVersions
 @inject IWebHostEnvironment Environment
+@inject SimuciokasUK.Helpers.MapTiles MapTiles
 @{
     Layout = null;
 }
@@ -45,7 +46,8 @@
             data-markers-db="@FileVersions.AddFileVersionToPath(HttpContext.Request.PathBase, "/databases/map/markersDB.js")"
             data-markers="@FileVersions.AddFileVersionToPath(HttpContext.Request.PathBase, "/databases/map/markers.js")"
             data-regions="@FileVersions.AddFileVersionToPath(HttpContext.Request.PathBase, "/databases/map/regions.js")"
-            data-pin-icons-version="@PinIconsVersion()"></script>
+            data-pin-icons-version="@PinIconsVersion()"
+            data-tiles="@MapTiles.Url"></script>
     <script defer src="~/js/map/labels.js" asp-append-version="true"></script>
     <script defer src="~/js/map/context-menu.js" asp-append-version="true"></script>
     <script defer src="~/js/map/pin-popup.js" asp-append-version="true"></script>

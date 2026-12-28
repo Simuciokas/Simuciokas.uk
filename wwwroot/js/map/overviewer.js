@@ -928,6 +928,9 @@ overviewer.util = {
                     url += '/' + (x + 2 * y);
                 }
             }
+            if (overviewer.collections.tilesUrl) {
+                return overviewer.collections.tilesUrl + url.slice(path.length) + '.webp';
+            }
             url = url + '.' + pathExt;
             if(typeof overviewerConfig.map.cacheTag !== 'undefined') {
                 url += '?c=' + overviewerConfig.map.cacheTag;

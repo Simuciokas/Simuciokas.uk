@@ -1,5 +1,6 @@
 @page
 @model PrivacyModel
+@inject SimuciokasUK.Helpers.MapTiles MapTiles
 @{
     ViewData["Title"] = "Privacy Policy";
 }
@@ -19,7 +20,10 @@
 <h2>Third-party services used from your browser</h2>
 <ul>
     <li><code>api.gameslabs.net</code> &mdash; the Grand Exchange tab fetches live market data directly from this GamesLabs Minescape API when you open it. Your IP address is visible to that endpoint as a normal HTTP request. No other data about you is sent &mdash; the requests are read-only queries for public market data. If you never open the GE tab, no requests are made.</li>
-    <li><code>map.minescape.net</code> &mdash; the in-game map view loads its tile images from this host. Your IP and the tile coordinates being viewed are visible to that endpoint while you pan or zoom the map.</li>
+    @if (MapTiles.Url == null)
+    {
+        <li><code>map.minescape.net</code> &mdash; the in-game map view loads its tile images from this host. Your IP and the tile coordinates being viewed are visible to that endpoint while you pan or zoom the map.</li>
+    }
 </ul>
 
 <h2>Retention</h2>

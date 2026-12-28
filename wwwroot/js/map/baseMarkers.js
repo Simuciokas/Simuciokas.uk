@@ -5,6 +5,7 @@
 {
     const urls = document.currentScript.dataset;
     overviewer.collections.pinIconsVersion = urls.pinIconsVersion;
+    overviewer.collections.tilesUrl = urls.tiles; // the site's own copy, if it has one
     overviewer.util.injectMarkerScript(urls.markersDb);
     overviewer.util.injectMarkerScript(urls.markers);
     overviewer.util.injectMarkerScript(urls.regions);

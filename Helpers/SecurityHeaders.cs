@@ -9,6 +9,8 @@ namespace SimuciokasUK.Helpers
         //    invasive; leave 'unsafe-inline' for now.
         //  * connect-src includes api.gameslabs.net — the GE solver hits it
         //    directly from the browser. No proxy.
+        //  * img-src includes map.minescape.net — the map's tiles come from there
+        //    when the server has no copy of its own (MapTiles).
         //  * worker-src includes blob: — esbuild emits the puzzle solver as a
         //    file at /dist/puzzle-solver.worker.js, but Bootstrap/other libs
         //    may use blob: workers internally.

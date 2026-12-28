@@ -33,10 +33,10 @@ From the project root on Windows:
    ```powershell
    pscp publish.tar.gz <user>@<vm-host>:/tmp/
    ```
-4. **On the VM**, extract to a staging dir, rsync into the app dir (excluding the DB and user uploads), fix ownership, restart:
+4. **On the VM**, extract to a staging dir, rsync into the app dir (excluding the DB, user uploads and map tiles), fix ownership, restart:
    ```bash
    mkdir -p /tmp/publish-staging && tar -xzf /tmp/publish.tar.gz -C /tmp/publish-staging
-   rsync -a --delete --exclude=app.db --exclude=app.db-shm --exclude=app.db-wal --exclude=uploads/ /tmp/publish-staging/ /var/www/app-dev/
+   rsync -a --delete --exclude=app.db --exclude=app.db-shm --exclude=app.db-wal --exclude=uploads/ --exclude=map-tiles /tmp/publish-staging/ /var/www/app-dev/
    chown -R simas:simas /var/www/app-dev
    systemctl restart kestrel-dev
    ```
@@ -45,7 +45,7 @@ From the project root on Windows:
    curl -sk -o /dev/null -w "%{http_code}\n" https://dev.simuciokas.uk/healthz
    ```
 
-The `--exclude=app.db*` and `--exclude=uploads/` are critical — `app.db` carries production-shaped suggestion + feedback data (plus its `-wal` + `-shm` sidecars from WAL mode), and `uploads/` holds user-submitted attachments. Both are now backed up via the daily snapshot script (see "Backups" below).
+`--exclude=map-tiles` keeps the site's copies of the map tiles (see `map-pages.md`); without them the map falls back to the original host. The `--exclude=app.db*` and `--exclude=uploads/` are critical — `app.db` carries production-shaped suggestion + feedback data (plus its `-wal` + `-shm` sidecars from WAL mode), and `uploads/` holds user-submitted attachments. Both are now backed up via the daily snapshot script (see "Backups" below).
 
 ## Schema migrations on deploy
 

@@ -24,6 +24,7 @@ builder.Services.AddRazorPages();
 builder.Services.AddHealthChecks();
 builder.Services.AddScoped<FeedbackRepository>();
 builder.Services.AddScoped<SuggestionRepository>();
+builder.Services.AddSingleton<MapTiles>();
 builder.Services.Configure<UploadOptions>(builder.Configuration.GetSection("Upload"));
 builder.Services.Configure<TurnstileOptions>(builder.Configuration.GetSection("Turnstile"));
 
@@ -81,6 +82,7 @@ foreach (var (requestPath, physicalPath) in aliases)
     if (Directory.Exists(absolute))
         app.UseStaticFileAlias(requestPath, absolute, provider);
 }
+app.Services.GetRequiredService<MapTiles>().Map(app);
 
 // /MapNoOverlay is the old URL of /Map?overlay=false. 302 rather than 301,
 // which browsers cache for good. Browsers keep the #/x/y/z coordinates across

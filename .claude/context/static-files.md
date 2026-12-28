@@ -21,6 +21,8 @@ Current entries:
 
 Mounts are skipped (with no error) if their physical path doesn't exist — important for test runs and partial deployments.
 
+`/map-tiles` is not in the table: `Helpers/MapTiles.cs` mounts a folder that exists only on the server, with its own cache header and 404s. See `map-pages.md`.
+
 ## Adding a new alias
 
 Append a row to the table in `Program.cs`. The helper itself (`Helpers/StaticFileAliasExtensions.cs`) handles the file provider + cache headers + content-type provider.
