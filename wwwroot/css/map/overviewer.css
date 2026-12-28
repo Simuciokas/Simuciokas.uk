@@ -312,15 +312,17 @@ div.worldcontrol select {
     opacity: 1;
 }
 
+/* The pin swells with its ring, like a flashed one (.ov-flash) but slower. Only
+   the scale is animated: that doesn't repaint the map's hundreds of pins on
+   every frame. */
 .ov-linked .ov-marker {
     border-radius: 50%;
-    box-shadow: 0 0 0 4px #ffd54a;
-    animation: ov-linked 1.2s ease-in-out infinite alternate;
+    box-shadow: 0 0 0 3px #ffd54a, 0 0 9px 5px rgba(255, 213, 74, 0.8);
+    animation: ov-linked 1.8s ease-in-out infinite;
 }
 
 @keyframes ov-linked {
-    from { box-shadow: 0 0 0 2px #ffd54a; }
-    to { box-shadow: 0 0 0 7px #ffd54a; }
+    50% { transform: translate(-50%, -50%) scale(1.5); }
 }
 
 @media (prefers-reduced-motion: reduce) {
