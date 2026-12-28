@@ -214,9 +214,74 @@
     "location": "-490, 70, 1127",
     "tip": "Glory Amulet to Al-Kharid"
   },
-  "Gi": {
+  "Gi-": {
     "id": "",
     "location": "86, 105, 396",
     "tip": "Glory Amulet to Al-Kharid"
+  },
+  "Sh-": {
+    "id": "",
+    "location": "-1543, 86, 888",
+    "tip": "Shilo Village / Fairy ring CKR"
+  },
+  "Ta-B": {
+    "id": "",
+    "location": "-1617, 80, 591",
+    "tip": "Teleport Scroll to Tai Bwo Wannai"
+  },
+  "Prif": {
+    "id": "",
+    "location": "-3416, 86, -164",
+    "tip": "Spirit Tree to Prifddinas"
+  },
+  "Gwe": {
+    "id": "",
+    "location": "-3545, 70, -443",
+    "tip": "Spirit Tree to Prifddinas, then northwest to Gwenith"
+  },
+  "Ara": {
+    "id": "",
+    "location": "-3046, 79, -113",
+    "tip": "Spirit Tree to Prifddinas, then southeast to Arandar"
+  },
+  "Wa-": {
+    "id": "",
+    "location": "-2521, 74, -1364",
+    "tip": "Waterbirth Island, Rellekka -> boatman far-West (500gp)"
+  },
+  "Ea-": {
+    "id": "",
+    "location": "-3134, 130, -673",
+    "tip": "Teleport Tablet to Eagles' Peak, then climb to the top"
+  },
+  "Pol": {
+    "id": "",
+    "location": "96, 72, 949",
+    "tip": "Pollnivneach Island"
+  },
+  "Nar": {
+    "id": "",
+    "location": "319, 68, 1134",
+    "tip": "Teleport Scroll to Nardah"
+  },
+  "Lle": {
+    "id": "",
+    "location": "-3094, 75, 325",
+    "tip": "Spirit Tree to the east of Poison Waste, then northwest to Lletya"
+  },
+  "Ard": {
+    "id": "",
+    "location": "-2086, 73, -96",
+    "tip": "Teleport Tablet to East Ardougne"
+  },
+  "Yan": {
+    "id": "",
+    "location": "-2365, 74, 592",
+    "tip": "Skills Necklace to Magic Guild / Yanille Island"
+  },
+  "Gr-": {
+    "id": "",
+    "location": "-2699, 82, -660",
+    "tip": "Spirit Tree to Tree Gnome Stronghold"
   }
 }

@@ -186,6 +186,16 @@
     "tip": "In front of the Ranging Guild"
   },
   {
+    "id": "hard",
+    "location": "-1264, 69, -126",
+    "tip": "West of Falador, in the mossy-roofed house south of the Dark Wizard Tower"
+  },
+  {
+    "id": "hard",
+    "location": "-1197, 69, -252",
+    "tip": "Falador, by the tree at the west wall, northwest of the castle"
+  },
+  {
     "id": "elite",
     "name": "Clue_map_elite_crandor_shipwreck",
     "location": "-1475, 68, 134",
@@ -256,5 +266,10 @@
     "name": "Clue_map_elite_Gutanoth",
     "location": "-2498, 86, 791",
     "tip": "Gu'tanoth Blood Altar, South of Yanille', "
+  },
+  {
+    "id": "elite",
+    "location": "109, 70, 504",
+    "tip": "Al-Kharid, past the Shantay Pass, on the river bank west of the desert quarry"
   }
 ]

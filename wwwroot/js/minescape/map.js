@@ -31,8 +31,9 @@ function createMapCard(item, index) {
     imgCol.className = 'col-md-4';
 
     const img = document.createElement('img');
-    img.src = `/MapImages/${item.name}.webp`;
-    img.alt = item.name + '.webp';
+    // An entry without a name has no picture of its clue yet.
+    img.src = `/MapImages/${item.name ? item.name + '.webp' : 'no_image.svg'}`;
+    img.alt = item.name ? item.name + '.webp' : 'No image';
     img.className = 'img-fluid rounded-start';
     img.width = 166;
     img.height = 166;
