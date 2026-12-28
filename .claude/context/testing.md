@@ -27,7 +27,7 @@ Playwright requires a one-time browser install:
 pwsh tests/SimuciokasUK.Tests/bin/Debug/net8.0/playwright.ps1 install chromium
 ```
 
-CI does this via `--with-deps chromium`.
+The GitHub build (`.github/workflows/build.yml`) only builds; it runs no tests.
 
 ## Playwright fixture
 

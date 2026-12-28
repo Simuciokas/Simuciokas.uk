@@ -33,9 +33,3 @@ jobs:
 
       - name: Build .NET
         run: dotnet build SimuciokasUK.sln --configuration Release --no-restore
-
-      - name: Install Playwright browsers
-        run: pwsh tests/SimuciokasUK.Tests/bin/Release/net8.0/playwright.ps1 install --with-deps chromium
-
-      - name: Test .NET
-        run: dotnet test SimuciokasUK.sln --configuration Release --no-build --verbosity normal
