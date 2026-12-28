@@ -24,6 +24,10 @@
     {
         <li><code>map.minescape.net</code> &mdash; the in-game map view loads its tile images from this host. Your IP and the tile coordinates being viewed are visible to that endpoint while you pan or zoom the map.</li>
     }
+    else
+    {
+        <li><code>map.minescape.net</code> &mdash; only in an older browser that can't show AVIF images, the in-game map view loads its tile images from this host. Your IP and the tile coordinates being viewed are then visible to that endpoint while you pan or zoom the map. In other browsers the tiles come from this site.</li>
+    }
 </ul>
 
 <h2>Retention</h2>

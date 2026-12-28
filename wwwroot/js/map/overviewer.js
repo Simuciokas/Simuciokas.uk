@@ -929,7 +929,7 @@ overviewer.util = {
                 }
             }
             if (overviewer.collections.tilesUrl) {
-                return overviewer.collections.tilesUrl + url.slice(path.length) + '.webp';
+                return overviewer.collections.tilesUrl + url.slice(path.length) + '.avif';
             }
             url = url + '.' + pathExt;
             if(typeof overviewerConfig.map.cacheTag !== 'undefined') {

@@ -13,4 +13,11 @@
     // On a phone the sidebar would cover most of the map.
     if (window.matchMedia('(max-width: 640px)').matches) document.body.classList.add('ov-panel-closed');
 }
-window.addEventListener('load', () => overviewer.util.initialize());
+{
+    // The site's own tiles are AVIF. A browser that can't show a tiny one, with
+    // full colour (4:4:4) like the tiles, gets the original map's tiles instead.
+    const avif = new Image();
+    avif.src = 'data:image/avif;base64,AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUEAAADrbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAAB5pbG9jAAAAAEQAAAEAAQAAAAEAAAETAAAAJwAAAChpaW5mAAAAAAABAAAAGmluZmUCAAAAAAEAAGF2MDFDb2xvcgAAAABqaXBycAAAAEtpcGNvAAAAFGlzcGUAAAAAAAAACAAAAAgAAAAQcGl4aQAAAAADCAgIAAAADGF2MUOBIAAAAAAAE2NvbHJuY2x4AAEADQAGgAAAABdpcG1hAAAAAAAAAAEAAQQBAoMEAAAAL21kYXQSAAoIOAi/aQENBpAyGUZQmMEw88880AAAkEDedEYwkAGcEz/bSIA=';
+    const avifChecked = avif.decode().catch(() => { overviewer.collections.tilesUrl = ''; });
+    window.addEventListener('load', () => avifChecked.then(() => overviewer.util.initialize()));
+}

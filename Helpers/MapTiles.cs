@@ -1,15 +1,17 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.FileProviders;
 
 namespace SimuciokasUK.Helpers
 {
     /// <summary>
-    /// The site's own copies of the map's tiles, as WebP, in map-tiles/ in the app
+    /// The site's own copies of the map's tiles, as AVIF, in map-tiles/ in the app
     /// folder. They exist only on the server, like uploads/. Each copy has a folder
     /// named after the day it was made (yyyy-MM-dd). The map shows the newest; the
-    /// older ones stay as a history of the map. Without any, the map loads its tiles
-    /// from the original host, map.minescape.net.
+    /// older ones stay as a history of the map. Without any, or in a browser that can't
+    /// show AVIF (init-map.js), the map loads its tiles from the original host,
+    /// map.minescape.net.
     /// </summary>
     public sealed class MapTiles
     {
@@ -48,6 +50,8 @@ namespace SimuciokasUK.Helpers
                 tiles.UseStaticFiles(new StaticFileOptions
                 {
                     FileProvider = new PhysicalFileProvider(_root),
+                    // Not one of the file types ASP.NET knows and serves.
+                    ContentTypeProvider = new FileExtensionContentTypeProvider(new Dictionary<string, string> { [".avif"] = "image/avif" }),
                     // A copy never changes; a new one has a new URL.
                     OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable",
                 });
