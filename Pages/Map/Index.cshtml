@@ -36,9 +36,7 @@
 
     <link rel="stylesheet" href="~/css/map/leaflet.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/map/overviewer.css" type="text/css" asp-append-version="true">
-    <link rel="stylesheet" href="~/css/map/font-awesome.min.css" asp-append-version="true">
 
-    <script defer src="~/js/map/jquery.min.js" asp-append-version="true"></script>
     <script defer src="~/js/map/leaflet.js" asp-append-version="true"></script>
     <script defer src="~/js/map/overviewerConfig.js" asp-append-version="true"></script>
     <script defer src="~/js/map/overviewer.js" asp-append-version="true"></script>
@@ -49,9 +47,9 @@
             data-regions="@FileVersions.AddFileVersionToPath(HttpContext.Request.PathBase, "/databases/map/regions.js")"
             data-pin-icons-version="@PinIconsVersion()"></script>
     <script defer src="~/js/map/labels.js" asp-append-version="true"></script>
-    <script defer src="~/js/map/MovingMarker.js" asp-append-version="true"></script>
     <script defer src="~/js/map/context-menu.js" asp-append-version="true"></script>
     <script defer src="~/js/map/pin-popup.js" asp-append-version="true"></script>
+    <script defer src="~/js/map/pins-in-view.js" asp-append-version="true"></script>
     <script defer src="~/js/map/init-map.js" asp-append-version="true"></script>
 </head>
 <body class="page-body">

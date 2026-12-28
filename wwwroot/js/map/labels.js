@@ -44,10 +44,8 @@ function initLocationLabels() {
 	ovconf = overviewer.current_layer[overviewer.current_world].tileSetConfig;
 	if (!ovconf.hideLabels) {
 		overviewer.map.createPane('labels');
-		$.get('/data/map/labels.json', (data, error) => {
-			if (data) {
-				data.forEach(d => addLabel(d.name, d.location))
-			}
-		})
+		fetch('/data/map/labels.json')
+			.then(response => response.json())
+			.then(data => data.forEach(d => addLabel(d.name, d.location)));
 	}
 }

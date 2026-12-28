@@ -13,16 +13,15 @@ One page renders a Minecraft-style tile map via [Overviewer](https://overviewer.
 The page sets `Layout = null` (no site chrome), inline `<head>` markup, and a `<div id="mcmap">` body.
 
 The `<head>` scripts (all `defer`, all `asp-append-version="true"`):
-1. `jquery.min.js` (3.7.1 — bumped from 1.11.3 which had CVEs; only `$.get` in `labels.js` actually uses jQuery)
-2. `leaflet.js`
-3. `overviewerConfig.js` — defines `overviewerConfig` global with tileset configs
-4. `overviewer.js` — defines `overviewer.util.initialize`, `injectMarkerScript`, etc.
-5. `category-panel.js` — the sidebar; `overviewer.js` calls its `render()` with the marker groups
-6. `baseMarkers.js` — calls `overviewer.util.injectMarkerScript(...)` for `markersDB.js`, `markers.js` and `regions.js`. The URLs come from `data-markers-db` / `data-markers` / `data-regions` on its own `<script>` tag, which the page fills via `IFileVersionProvider` with a content-hash `?v=`, so an edited marker file isn't served stale from the browser or Cloudflare cache. Marker groups are keyed by `groupName` from `markers.js`; a duplicated key in `markersDB.js` silently replaces the earlier group.
-7. `labels.js` — place names from `labels.json`. They have their own Leaflet pane (`labels`, z-index 610 in `overviewer.css`) above the pins, and aren't interactive, so a pin under a label can still be hovered and clicked.
-8. `MovingMarker.js`
-9. `pin-popup.js` — the content of the pin pop-ups: icon, name, category. Pins in `markersDB.js` with the same `"route"` are connected (charter boats, gliders): their pop-ups also list the others to jump to, and have a button that shows them with lines, everything else faded, until it is hidden or the pop-up closes. A pin with a single connection shows it as soon as its pop-up opens. A one-way boat has `"goesTo"` instead, the `text` of the pin where it lands, which gets no link back. Canoes only go downstream: pins with the same `"oneWayRoute"` lead only to those after them in the file, drawn from stop to stop, so keep them in river order. One-way lines have arrows, and the pop-up says "One-way" (or "Last stop"). The colours follow the site theme like the right-click menu's.
-10. `init-map.js` — the bootstrap (overlay mode from the query string, then `initialize()` on `load`), extracted out of inline `<script>` so the strict CSP (`script-src 'self'`) doesn't block it. See "Critical timing detail" below for what's inside.
+1. `leaflet.js`
+2. `overviewerConfig.js` — defines `overviewerConfig` global with tileset configs
+3. `overviewer.js` — defines `overviewer.util.initialize`, `injectMarkerScript`, etc.
+4. `category-panel.js` — the sidebar; `overviewer.js` calls its `render()` with the marker groups
+5. `baseMarkers.js` — calls `overviewer.util.injectMarkerScript(...)` for `markersDB.js`, `markers.js` and `regions.js`. The URLs come from `data-markers-db` / `data-markers` / `data-regions` on its own `<script>` tag, which the page fills via `IFileVersionProvider` with a content-hash `?v=`, so an edited marker file isn't served stale from the browser or Cloudflare cache. Marker groups are keyed by `groupName` from `markers.js`; a duplicated key in `markersDB.js` silently replaces the earlier group.
+6. `labels.js` — place names from `labels.json`. They have their own Leaflet pane (`labels`, z-index 610 in `overviewer.css`) above the pins, and aren't interactive, so a pin under a label can still be hovered and clicked.
+7. `pin-popup.js` — the content of the pin pop-ups: icon, name, category. Pins in `markersDB.js` with the same `"route"` are connected (charter boats, gliders): their pop-ups also list the others to jump to, and have a button that shows them with lines, everything else faded, until it is hidden or the pop-up closes. A pin with a single connection shows it as soon as its pop-up opens. A one-way boat has `"goesTo"` instead, the `text` of the pin where it lands, which gets no link back. Canoes only go downstream: pins with the same `"oneWayRoute"` lead only to those after them in the file, drawn from stop to stop, so keep them in river order. One-way lines have arrows, and the pop-up says "One-way" (or "Last stop"). The colours follow the site theme like the right-click menu's.
+8. `pins-in-view.js` — hides the pins and labels more than half a screen outside the view (`.ov-out-of-view`), since the browser works on every drawn one whenever the map moves. They stay in their Leaflet layers, so looking pins up and measuring distances still finds them; only their elements have no size. Pins that a pop-up connects or the sidebar flashes are always drawn.
+9. `init-map.js` — the bootstrap (overlay mode from the query string, then `initialize()` on `load`), extracted out of inline `<script>` so the strict CSP (`script-src 'self'`) doesn't block it. See "Critical timing detail" below for what's inside.
 
 **Tile images load from `https://map.minescape.net/...`** — third-party host. The site CSP explicitly allows that origin under `img-src` (see `Helpers/SecurityHeaders.cs`). If you change the tile source, update the CSP and `Pages/Privacy.cshtml`'s third-party section.
 

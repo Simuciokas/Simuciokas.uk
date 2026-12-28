@@ -186,6 +186,12 @@ div.worldcontrol select {
     border: 0;
 }
 
+/* Markers far from the view (pins-in-view.js). The ones a pop-up connects or the
+   sidebar flashes are drawn anyway, as the map is on its way to them. */
+.ov-out-of-view:not(.ov-linked, .ov-linked-from, .ov-flash, .ov-route-arrow) {
+    display: none;
+}
+
 /* Place names (labels.js), above the pins (marker pane, 600) and below
    tooltips (650). */
 .leaflet-labels-pane {
