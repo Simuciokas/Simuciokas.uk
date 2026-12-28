@@ -466,10 +466,12 @@ overviewer.util = {
                         // Centred on the pin's point; a pop-up's arrow touches its top edge.
                         var pin_box = {iconSize: [32, 32], popupAnchor: [0, -14]};
                         var pin_icon = marker_entry.icon + '?v=' + overviewer.collections.pinIconsVersion;
-                        // With the panel every category starts selected; without
-                        // it, only the ones markers.js flags showWithoutOverlay.
-                        var shown = !overviewerConfig.map.hideOverlayControl
-                            || marker_entry.showWithoutOverlay === true;
+                        // With the panel a category starts as the visitor left it, shown
+                        // at first; without it, only the ones markers.js flags
+                        // showWithoutOverlay are on.
+                        var shown = overviewerConfig.map.hideOverlayControl
+                            ? marker_entry.showWithoutOverlay === true
+                            : !overviewer.categoryPanel.isRememberedHidden(marker_entry.displayName);
                         L.Util.setOptions(marker_group, {default_checked: shown, icon: pin_icon});
                         for (var dbidx = 0; dbidx < markersDB[marker_entry.groupName]?.raw.length; dbidx++) {
                             var db = markersDB[marker_entry.groupName].raw[dbidx];

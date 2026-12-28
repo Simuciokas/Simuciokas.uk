@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 using Xunit;
 using static Microsoft.Playwright.Assertions;
@@ -186,6 +187,30 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
 
         await Expect(page.Locator("#Map")).ToBeVisibleAsync();
         await Expect(page.Locator("#solution-map > label").First).ToBeVisibleAsync();
+    }
+
+    [Fact]
+    public async Task Map_EveryClueCard_HasAPictureOrTheNoImageOne()
+    {
+        var (ctx, page) = await OpenAsync("/Minescape#Map");
+        await using var _ = ctx;
+
+        foreach (var (tier, withoutPicture) in new[] { ("Beginner", 0), ("Easy", 0), ("Medium", 0), ("Hard", 2), ("Elite", 1) })
+        {
+            await page.Locator($"label[for=r{tier}M]").ClickAsync();
+            var images = page.Locator("#solution-map img");
+            await Expect(images.First).ToHaveAttributeAsync("alt", new Regex($"_{tier.ToLowerInvariant()}_"));
+            var broken = await images.EvaluateAllAsync<string[]>(@"async images => {
+                await Promise.all(images.map(image => image.decode().catch(() => {})));
+                return images.filter(image => !image.naturalWidth).map(image => image.src);
+            }");
+            Assert.Empty(broken);
+            await Expect(page.GetByAltText("No image", new() { Exact = true })).ToHaveCountAsync(withoutPicture);
+        }
+
+        await page.GetByAltText("No image", new() { Exact = true }).ClickAsync();
+        await Expect(page.Locator("#solution-map-map iframe"))
+            .ToHaveAttributeAsync("src", "/Map?overlay=false#/109/70/504/-2/minescape/minescape");
     }
 
     // ---------- HotCold (synthetic) ----------
@@ -704,6 +729,41 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
         await Expect(page.Locator(".ov-cat[aria-pressed=true]")).ToHaveCountAsync(allCategories.Length);
     }
 
+    [Fact]
+    public async Task Map_HiddenCategories_StayHiddenOnTheNextVisit()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        ILocator Row(string category) => page.Locator($".ov-cat[data-category='{category}']");
+        async Task<string[]> HiddenAsync() => await page.EvaluateAsync<string[]>(
+            "shown => markers.minescape.map(m => m.displayName).filter(name => !shown.includes(name))", await ShownCategoriesAsync(page));
+
+        await OpenMapAsync(page, "/Map");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Hide all Implings", Exact = true }).ClickAsync();
+        await Row("Teleports Canoe").ClickAsync();
+        // A flash shows a hidden category only for a moment.
+        await page.GetByRole(AriaRole.Button, new() { Name = "Flash Teleports Canoe on the map" }).ClickAsync();
+        await Row("Beacons").ClickAsync();
+
+        await OpenMapAsync(page, "/Map");
+        Assert.Equal(new[] { "Beacons", "Implings Low tier", "Implings Middle tier", "Implings High tier", "Teleports Canoe" }, await HiddenAsync());
+        await Expect(Row("Beacons")).ToHaveAttributeAsync("aria-pressed", "false");
+        await Expect(page.Locator(".ov-toggle-all")).ToHaveTextAsync("Show all");
+
+        // The clue solvers' maps show what they always do.
+        await OpenMapAsync(page, "/Map?overlay=false");
+        Assert.Contains("Beacons", await ShownCategoriesAsync(page));
+
+        await OpenMapAsync(page, "/Map");
+        await page.Locator(".ov-toggle-all").ClickAsync();
+        await OpenMapAsync(page, "/Map");
+        Assert.Empty(await HiddenAsync());
+
+        await page.EvaluateAsync("() => localStorage.setItem('mapHiddenCategories', '{broken')");
+        await OpenMapAsync(page, "/Map");
+        Assert.Empty(await HiddenAsync());
+    }
+
     // Pins are drawn at the image's own size, so an SVG without width and
     // height, or a wrong path in markers.js, shows up here.
     [Fact]
@@ -812,6 +872,36 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
         await Expect(page.Locator(".leaflet-marker-icon[title='Al-Kharid (Kar-Hewo)'] .ov-marker")).ToBeInViewportAsync();
     }
 
+    [Theory]
+    [InlineData("Hot Air Balloon to Varrock (willow log)", 5)]
+    [InlineData("Lever at Edgeville", 1)]
+    [InlineData("Lever at Mage Arena Bank, Wilderness", 0)]
+    public async Task Map_BalloonAndLeverPopups_ListWhereTheyGo(string pin, int others)
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        await OpenMapAsync(page, "/Map");
+        await OpenPinPopupAsync(page, pin);
+        await Expect(page.Locator(".leaflet-popup-content strong")).ToHaveTextAsync(pin);
+        await Expect(page.Locator(".ov-route-go")).ToHaveCountAsync(others);
+    }
+
+    [Fact]
+    public async Task Map_Implings_HaveTheirOwnHeading_LowestTierFirst()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        await OpenMapAsync(page, "/Map");
+        await Expect(page.Locator(".ov-section", new() { HasText = "Implings" }).Locator(".ov-cat"))
+            .ToHaveTextAsync(new[] { "Low tier", "Middle tier", "High tier" });
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Hide all Implings", Exact = true }).ClickAsync();
+        await Expect(page.Locator(".leaflet-marker-icon[title$=' tier impling']")).ToHaveCountAsync(0);
+        await page.Locator(".ov-cat[data-category='Implings High tier']").ClickAsync();
+        await Expect(page.Locator(".leaflet-marker-icon[title='High tier impling']").First).ToBeAttachedAsync();
+        await Expect(page.Locator(".leaflet-marker-icon[title='Low tier impling']")).ToHaveCountAsync(0);
+    }
+
     // Canoes only go downstream, which is north: a pop-up offers the stops after its own.
     [Theory]
     [InlineData("Lumbridge", "Champion Guild|Barbarian Village|Edgeville|Wilderness Moss Giants", "Show all 4 connections")]
@@ -870,6 +960,20 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
         }", new[] { text, category });
 
     [Fact]
+    public async Task Map_FallenStars_AreListedUnderOther_WithTheirPlaceAndRegion()
+    {
+        var (ctx, page) = await _fx.NewPageAsync();
+        await using var _ = ctx;
+        await OpenMapAsync(page, "/Map");
+        await Expect(page.Locator(".ov-section", new() { HasText = "Other" }).Locator(".ov-cat"))
+            .ToHaveTextAsync(new[] { "Beacons", "Fallen Stars" });
+        await Expect(page.Locator(".leaflet-marker-icon[title^='Fallen Star ']")).ToHaveCountAsync(20);
+
+        await OpenPinPopupAsync(page, "Fallen Star at Catherby Bank, Kandarin");
+        await Expect(page.Locator(".leaflet-popup-content small")).ToHaveTextAsync("Fallen Stars");
+    }
+
+    [Fact]
     public async Task Map_LabelsLieOverPins_WithoutBlockingThem()
     {
         var (ctx, page) = await _fx.NewPageAsync();
@@ -918,6 +1022,10 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
         var flagged = await page.EvaluateAsync<string[]>(
             "() => markers.minescape.filter(m => m.showWithoutOverlay === true).map(m => m.displayName)");
         Assert.Contains("Teleports Cape", flagged);
+        Assert.Contains("Teleports Balloon", flagged);
+        Assert.Contains("Teleports Lever", flagged);
+        foreach (var name in new[] { "Fallen Stars", "Implings Low tier" })
+            Assert.DoesNotContain(name, flagged);
         Assert.Equal(flagged.OrderBy(n => n), (await ShownCategoriesAsync(page)).OrderBy(n => n));
 
         await OpenMapAsync(page, "/Map");
@@ -1032,7 +1140,7 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
         Assert.Equal(background, await page.Locator("dialog.ov-dialog").EvaluateAsync<string>("e => getComputedStyle(e).backgroundColor"));
         await page.Locator("dialog.ov-dialog").GetByRole(AriaRole.Button, new() { Name = "Close" }).ClickAsync();
 
-        await OpenPinPopupAsync(page, "Al Kharid's beacon");
+        await OpenPinPopupAsync(page, "Al Kharid's beacon (Al-)");
         foreach (var part in new[] { ".leaflet-popup-content-wrapper", ".leaflet-popup-tip" })
             Assert.Equal(background, await page.Locator(part).EvaluateAsync<string>("e => getComputedStyle(e).backgroundColor"));
     }
@@ -1043,7 +1151,7 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
         var (ctx, page) = await _fx.NewPageAsync();
         await using var _ = ctx;
         await OpenMapAsync(page, "/Map");
-        await OpenPinPopupAsync(page, "Al Kharid's beacon");
+        await OpenPinPopupAsync(page, "Al Kharid's beacon (Al-)");
 
         // Offsets in px: pin from its point (x, y), arrow from the pin (x), arrow tip's box from the pin's top.
         var off = await page.EvaluateAsync<double[]>(@"() => {
@@ -1237,7 +1345,7 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
         await using var _ = ctx;
         await OpenMapAsync(page, "/Map");
         var headings = page.Locator(".ov-section-name");
-        await Expect(headings).ToHaveTextAsync(new[] { "Teleports", "Other" });
+        await Expect(headings).ToHaveTextAsync(new[] { "Teleports", "Implings", "Other" });
         var beacons = page.Locator(".ov-section", new() { HasText = "Other" }).Locator(".ov-cat[data-category='Beacons']");
         var canoe = page.Locator(".ov-section", new() { HasText = "Teleports" }).Locator(".ov-cat[data-category='Teleports Canoe']");
         var shown = await ShownCategoriesAsync(page);
@@ -1263,7 +1371,7 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
         ILocator Named(string name) => page.GetByRole(AriaRole.Button, new() { Name = name, Exact = true });
 
         await Named("Hide all Teleports").ClickAsync();
-        Assert.Equal(new[] { "Beacons" }, await ShownCategoriesAsync(page));
+        Assert.Equal(all.Where(name => !name.StartsWith("Teleports ")), await ShownCategoriesAsync(page));
         await Expect(Named("Hide all Other")).ToBeVisibleAsync();
         await Expect(page.Locator(".ov-toggle-all")).ToHaveTextAsync("Show all");
 
@@ -1294,7 +1402,7 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
         }", new object[] { text, (double)(panel.X - left) }); // a float would arrive as NaN
 
         // A pop-up that opens beside the sidebar moves the map until it's clear.
-        const string beacon = "Al Kharid's beacon";
+        const string beacon = "Al Kharid's beacon (Al-)";
         await PlacePinAsync(beacon, 30);
         await page.EvaluateAsync(@"text => {
             for (const group of Object.values(overviewer.current_layer.minescape.tileSetConfig.marker_groups))
@@ -1377,7 +1485,7 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
         var options = page.Locator("dialog.ov-dialog .ov-pin");
         Assert.True(await options.CountAsync() >= 2, "expected several pins to choose from");
         foreach (var option in await options.AllAsync())
-            await Expect(option.Locator("img")).ToHaveAttributeAsync("src", new System.Text.RegularExpressions.Regex(@"^icons/pins/\w+\.svg\?v=[0-9A-F]{16}$"));
+            await Expect(option.Locator("img")).ToHaveAttributeAsync("src", new System.Text.RegularExpressions.Regex(@"^icons/pins/[\w-]+\.svg\?v=[0-9A-F]{16}$"));
 
         var chosen = await options.Nth(1).EvaluateAsync<string>("o => o.querySelector('span').firstChild.textContent");
         await options.Nth(1).ClickAsync();

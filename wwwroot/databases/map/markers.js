@@ -1,7 +1,7 @@
-// One entry per category in the map's top-right panel. On /Map every category
-// starts selected. /Map?overlay=false (the clue-solution maps) has no panel and
-// shows only entries with "showWithoutOverlay": true, so leave it off a new
-// category that shouldn't appear there.
+// One entry per category of pins, in the order the /Map sidebar lists them. On
+// /Map every category starts selected. /Map?overlay=false (the clue-solution
+// maps) has no sidebar and shows only entries with "showWithoutOverlay": true,
+// so leave it off a new category that shouldn't appear there.
 var markers = {
     "minescape": [
         {
@@ -12,72 +12,33 @@ var markers = {
             "showWithoutOverlay": true
         },
         {
-            "groupName": "teleportsGlory",
-            "displayName": "Teleports Glory",
-            "icon": "icons/pins/glory.svg",
-            "createInfoWindow": true,
-            "showWithoutOverlay": true
+            "groupName": "fallenStars",
+            "displayName": "Fallen Stars",
+            "icon": "icons/pins/star.svg",
+            "createInfoWindow": true
         },
         {
-            "groupName": "teleportsGames",
-            "displayName": "Teleports Games",
-            "icon": "icons/pins/games.svg",
-            "createInfoWindow": true,
-            "showWithoutOverlay": true
+            "groupName": "implingsLow",
+            "displayName": "Implings Low tier",
+            "icon": "icons/pins/impling-low.svg",
+            "createInfoWindow": true
         },
         {
-            "groupName": "teleportsDueling",
-            "displayName": "Teleports Dueling",
-            "icon": "icons/pins/dueling.svg",
-            "createInfoWindow": true,
-            "showWithoutOverlay": true
+            "groupName": "implingsMiddle",
+            "displayName": "Implings Middle tier",
+            "icon": "icons/pins/impling-middle.svg",
+            "createInfoWindow": true
         },
         {
-            "groupName": "teleportsSkills",
-            "displayName": "Teleports Skills",
-            "icon": "icons/pins/skills.svg",
-            "createInfoWindow": true,
-            "showWithoutOverlay": true
+            "groupName": "implingsHigh",
+            "displayName": "Implings High tier",
+            "icon": "icons/pins/impling-high.svg",
+            "createInfoWindow": true
         },
         {
-            "groupName": "teleportsMagic",
-            "displayName": "Teleports Magic",
-            "icon": "icons/pins/magic.svg",
-            "createInfoWindow": true,
-            "showWithoutOverlay": true
-        },
-        {
-            "groupName": "teleportsFairy",
-            "displayName": "Teleports Fairy",
-            "icon": "icons/pins/fairy.svg",
-            "createInfoWindow": true,
-            "showWithoutOverlay": true
-        },
-        {
-            "groupName": "teleportsClue",
-            "displayName": "Teleports Clue",
-            "icon": "icons/pins/clue.svg",
-            "createInfoWindow": true,
-            "showWithoutOverlay": true
-        },
-        {
-            "groupName": "teleportsIsland",
-            "displayName": "Teleports Island",
-            "icon": "icons/pins/island.svg",
-            "createInfoWindow": true,
-            "showWithoutOverlay": true
-        },
-        {
-            "groupName": "teleportsCanoe",
-            "displayName": "Teleports Canoe",
-            "icon": "icons/pins/canoe.svg",
-            "createInfoWindow": true,
-            "showWithoutOverlay": true
-        },
-        {
-            "groupName": "teleportsGlider",
-            "displayName": "Teleports Glider",
-            "icon": "icons/pins/glider.svg",
+            "groupName": "teleportsAbyss",
+            "displayName": "Teleports Abyss",
+            "icon": "icons/pins/abyss.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
         },
@@ -89,9 +50,16 @@ var markers = {
             "showWithoutOverlay": true
         },
         {
-            "groupName": "teleportsTree",
-            "displayName": "Teleports Tree",
-            "icon": "icons/pins/tree.svg",
+            "groupName": "teleportsBalloon",
+            "displayName": "Teleports Balloon",
+            "icon": "icons/pins/balloon.svg",
+            "createInfoWindow": true,
+            "showWithoutOverlay": true
+        },
+        {
+            "groupName": "teleportsCanoe",
+            "displayName": "Teleports Canoe",
+            "icon": "icons/pins/canoe.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
         },
@@ -110,12 +78,81 @@ var markers = {
             "showWithoutOverlay": true
         },
         {
-            "groupName": "teleportsAbyss",
-            "displayName": "Teleports Abyss",
-            "icon": "icons/pins/abyss.svg",
+            "groupName": "teleportsClue",
+            "displayName": "Teleports Clue",
+            "icon": "icons/pins/clue.svg",
+            "createInfoWindow": true,
+            "showWithoutOverlay": true
+        },
+        {
+            "groupName": "teleportsDueling",
+            "displayName": "Teleports Dueling",
+            "icon": "icons/pins/dueling.svg",
+            "createInfoWindow": true,
+            "showWithoutOverlay": true
+        },
+        {
+            "groupName": "teleportsFairy",
+            "displayName": "Teleports Fairy",
+            "icon": "icons/pins/fairy.svg",
+            "createInfoWindow": true,
+            "showWithoutOverlay": true
+        },
+        {
+            "groupName": "teleportsGames",
+            "displayName": "Teleports Games",
+            "icon": "icons/pins/games.svg",
+            "createInfoWindow": true,
+            "showWithoutOverlay": true
+        },
+        {
+            "groupName": "teleportsGlider",
+            "displayName": "Teleports Glider",
+            "icon": "icons/pins/glider.svg",
+            "createInfoWindow": true,
+            "showWithoutOverlay": true
+        },
+        {
+            "groupName": "teleportsGlory",
+            "displayName": "Teleports Glory",
+            "icon": "icons/pins/glory.svg",
+            "createInfoWindow": true,
+            "showWithoutOverlay": true
+        },
+        {
+            "groupName": "teleportsIsland",
+            "displayName": "Teleports Island",
+            "icon": "icons/pins/island.svg",
+            "createInfoWindow": true,
+            "showWithoutOverlay": true
+        },
+        {
+            "groupName": "teleportsLever",
+            "displayName": "Teleports Lever",
+            "icon": "icons/pins/lever.svg",
+            "createInfoWindow": true,
+            "showWithoutOverlay": true
+        },
+        {
+            "groupName": "teleportsMagic",
+            "displayName": "Teleports Magic",
+            "icon": "icons/pins/magic.svg",
+            "createInfoWindow": true,
+            "showWithoutOverlay": true
+        },
+        {
+            "groupName": "teleportsSkills",
+            "displayName": "Teleports Skills",
+            "icon": "icons/pins/skills.svg",
+            "createInfoWindow": true,
+            "showWithoutOverlay": true
+        },
+        {
+            "groupName": "teleportsTree",
+            "displayName": "Teleports Tree",
+            "icon": "icons/pins/tree.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
         }
     ],
 };
-markers.minescape = markers.minescape.sort((a, b) => a.displayName.localeCompare(b.displayName))

@@ -8,13 +8,31 @@ overviewer.categoryPanel = (() => {
     'use strict';
 
     const FLASH_MS = 2400; // as long as the ov-flash animation runs
-    const TELEPORTS = 'Teleports ';
+    // A category named "<heading> ..." is listed under that heading without the
+    // word, any other under Other.
+    const HEADINGS = ['Teleports', 'Implings'];
+    // The names of the categories the visitor has hidden, for the next visit. A
+    // category added to the map later isn't among them, so it starts shown.
+    const HIDDEN_KEY = 'mapHiddenCategories';
 
     let rows = []; // { node, toggle, group }
     let allButtons = []; // Hide all / Show all: { node, itsRows, heading }
     let flashing = null; // { group, hideAfter, start, icons, timer }
 
     const isShown = group => overviewer.map.hasLayer(group);
+
+    function isRememberedHidden(name) {
+        try {
+            return JSON.parse(localStorage.getItem(HIDDEN_KEY)).includes(name);
+        } catch {
+            return false; // nothing stored, not a list, or storage blocked
+        }
+    }
+
+    function rememberHidden() {
+        const hidden = rows.filter(row => !isShown(row.group)).map(row => row.toggle.dataset.category);
+        try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(hidden)); } catch { /* storage blocked */ }
+    }
 
     function el(tag, className, text) {
         const node = document.createElement(tag);
@@ -33,13 +51,12 @@ overviewer.categoryPanel = (() => {
     function render(groups) {
         const panel = document.getElementById('ov-panel');
         if (!panel || panel.hidden) return;
-        // The teleports share a heading instead of each repeating the word.
-        const names = Object.keys(groups);
-        const teleports = names.filter(name => name.startsWith(TELEPORTS))
-            .map(name => row(name, name.slice(TELEPORTS.length), groups[name]));
-        const others = names.filter(name => !name.startsWith(TELEPORTS))
-            .map(name => row(name, name, groups[name]));
-        rows = [...teleports, ...others];
+        const sections = new Map([...HEADINGS, 'Other'].map(heading => [heading, []]));
+        for (const [name, group] of Object.entries(groups)) {
+            const heading = HEADINGS.find(heading => name.startsWith(heading + ' '));
+            sections.get(heading || 'Other').push(row(name, heading ? name.slice(heading.length + 1) : name, group));
+        }
+        rows = [...sections.values()].flat();
         allButtons = [];
 
         const head = el('div', 'ov-panel-head');
@@ -49,8 +66,9 @@ overviewer.categoryPanel = (() => {
         head.append(el('h2', null, 'Pins'), allButton('ov-panel-button ov-toggle-all', rows), close);
 
         const list = el('div', 'ov-panel-list');
-        if (teleports.length) list.append(section(TELEPORTS.trim(), teleports));
-        if (others.length) list.append(section('Other', others));
+        for (const [heading, itsRows] of sections) {
+            if (itsRows.length) list.append(section(heading, itsRows));
+        }
 
         panel.replaceChildren(head, list);
         document.getElementById('ov-panel-open').onclick = () => setOpen(true);
@@ -79,6 +97,7 @@ overviewer.categoryPanel = (() => {
             stopFlash();
             const show = !itsRows.every(row => isShown(row.group));
             for (const { group } of itsRows) setShown(group, show);
+            rememberHidden();
             refresh();
         });
         allButtons.push({ node, itsRows, heading });
@@ -94,6 +113,7 @@ overviewer.categoryPanel = (() => {
             }
             stopFlash(); // may be all that shows a hidden category
             setShown(group, !isShown(group));
+            rememberHidden();
             refresh();
         });
         toggle.dataset.category = name;
@@ -189,5 +209,5 @@ overviewer.categoryPanel = (() => {
         return L.latLngBounds(map.containerPointToLatLng([0, y]), map.containerPointToLatLng([x - coveredWidth(), 0]));
     }
 
-    return { render, coveredWidth, freeView };
+    return { render, isRememberedHidden, coveredWidth, freeView };
 })();
