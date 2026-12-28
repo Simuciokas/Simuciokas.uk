@@ -192,6 +192,20 @@ div.worldcontrol select {
     display: none;
 }
 
+/* The coarse copy of the map (tiles-ahead.js), under the tiles (200). */
+.leaflet-coarse-pane {
+    z-index: 190;
+    pointer-events: none;
+}
+
+/* During a wheel zoom (smooth-zoom.js) the pins lie at fractions of a pixel. This
+   has the browser move their finished picture instead of redrawing each of them
+   in every frame. */
+.ov-zooming .leaflet-marker-icon,
+.ov-zooming .leaflet-popup {
+    will-change: transform;
+}
+
 /* Place names (labels.js), above the pins (marker pane, 600) and below
    tooltips (650). */
 .leaflet-labels-pane {

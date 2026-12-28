@@ -297,7 +297,8 @@ overviewer.util = {
         });
 
 
-        overviewer.map = L.map('mcmap', {crs: L.CRS.Simple});
+        const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        overviewer.map = L.map('mcmap', {crs: L.CRS.Simple, zoomAnimation: !still, inertia: !still});
         if (overviewerConfig.map.hideOverlayControl) {
             // overviewer.css hides the layer and category panels under this class.
             overviewer.map.getContainer().classList.add('no-overlay');

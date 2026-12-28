@@ -22,6 +22,6 @@
         update();
         map.on('layeradd', ev => mark(ev.layer));
         map.on('moveend', update);
-        map.on('move', () => { if (!drawn.contains(map.getBounds())) update(); });
+        map.on('move zoom', () => { if (!drawn.contains(map.getBounds())) update(); });
     });
 }
