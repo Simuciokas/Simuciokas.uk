@@ -12,6 +12,48 @@
     text-decoration: underline;
 }
 
+/* An item's picture, next to the toolbar buttons; pointing at it enlarges it
+   over the offers. It has the grey of the game's inventory in both themes, as
+   some items are nearly black and others white. */
+#geItemPicture {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    padding: 4px;
+    border-radius: .375rem;
+    background: #8b8b8b;
+    transform-origin: top left;
+    transition: transform .15s;
+}
+
+#geItemPicture:hover {
+    z-index: 5;
+    transform: scale(4);
+}
+
+#geItemPicture img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+/* Beside the buttons without taking part in the row, so nothing moves. */
+@media (min-width: 992px) {
+    #geItemPicture {
+        position: absolute;
+        right: calc(100% + 1rem);
+        top: calc(50% - 30px);
+        width: 60px;
+        height: 60px;
+        padding: 6px;
+    }
+}
+
+.ge-item-pixels {
+    image-rendering: pixelated;
+}
+
 /* Base styling for all result containers */
 .search-results div {
     padding: 10px 14px;

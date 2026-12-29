@@ -81,6 +81,16 @@ Absurd offers (1 gp buys on a 20M item, sells at 9.2 quintillion) are listed, no
 
 `fetchItemOffers` pages through `/exchange/orders/^<symbol>$/<buy|sell>` with the symbol escaped, because symbols hold brackets (`MS_BLACK_SHIELD_(H)`). `/exchange/symbol/<symbol>` returns only the 27 best-priced offers a side; checked over all 1,815 items on 2026-12-29, that left out 103 sell offers of 7 items (Iron Sword has 76). `orders` had every offer the per-item answers had, back to August 2019. It returns the newest first, so `fetchItemOffers` sorts by the best price.
 
+### Item pictures (per-item view)
+
+`#geItemPicture`, a small tile in the toolbar left of the buttons, shows the item's picture and enlarges on hover. It sits in the toolbar so that the offers don't move when a picture appears: from 992 px wide it is placed outside the centred buttons, below that it is a 40 px tile beside them. The pictures are drawn from the models in the server's resource pack by a script outside the repo, which writes `wwwroot/img/items/<path>.<avif|webp>` and the list `_item-images.js`. The path is the exchange's item id (`minescape.weapon.iron_sword` → `weapon/iron_sword`) without `_broken`; symbols and names don't work as paths, because Oak Log is both a woodcutting item and a building block.
+
+- 1,811 of the 1,815 items have a picture, in 1,578 files of 2.5 MB. Black Cape, Grass, Ferret and Cooked Ferret have none, because the resource pack has no texture or model for them. The looks and dyes of armour come from data recorded in game; the pack alone doesn't say which item has which.
+- 3D items are AVIF 70 at 192 px with full colour resolution (4:4:4): WebP of the same size has about twice the error in bright colours. Flat items are their own 16–128 px in lossless WebP, about 0.5 KB, enlarged with `image-rendering: pixelated` up to 32 px. AVIF of the flat ones is larger at every quality measured (50 to 100) and not exact.
+- One file per picture and no sprite sheet: a page shows one picture of about 2 KB, a sheet of all of them is over 2 MB, and HTTP/2 makes extra requests cheap.
+- `_item-images.js` (8 KB compressed) is a chunk of its own, loaded with the first item. Its `version` is the `?v=` of every picture, so they are cached for a year. Items missing from it cause no request.
+- `Program.cs` maps `.avif` for the static files; .NET answers 404 for file types it doesn't know.
+
 ### Click affordances on cells
 
 - **Item cell** (`.ge-clickable-item` + `data-item-symbol`): clicking populates the search input with the item name and runs `selectItem` (same as picking from search results). One delegated `click` on `tbody` handles all rows.

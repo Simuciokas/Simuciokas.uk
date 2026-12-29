@@ -55,6 +55,8 @@ app.UseStatusCodePagesWithReExecute("/Error/{0}");
 app.UseSecurityHeaders();
 app.UseStaticFiles(new StaticFileOptions
 {
+    // .NET doesn't know AVIF and answers 404 for file types it doesn't know.
+    ContentTypeProvider = new FileExtensionContentTypeProvider { Mappings = { [".avif"] = "image/avif" } },
     OnPrepareResponse = StaticFileAliasExtensions.SetCacheControl,
 });
 

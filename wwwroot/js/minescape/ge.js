@@ -71,6 +71,7 @@ onFirstShow('GE', Startup);
 async function ViewInitialOffers() {
     shownPlayer = null;
     currentItemSymbol = null;
+    hideItemPicture();
     try {
         document.getElementById('detailsTableItem').style.display = ''
         document.getElementById('detailsTableUser').style.display = ''
@@ -140,6 +141,7 @@ async function Startup() {
         items = exchange.value.map(entry => ({
             symbol: entry.symbol,
             name: entry.buy.name,
+            id: entry.buy.item,
         }));
     }
 
@@ -264,6 +266,43 @@ document.getElementById('searchInput').addEventListener('keydown', (e) => {
 });
 
 
+// ----- Item picture ------------------------------------------------------
+
+// The address of an item's picture, null for an item without one. Items from
+// the "broken" group of building blocks look like the whole block.
+async function itemImageUrl(item) {
+    const { version, avif, webp } = await import('./_item-images.js');
+    const name = item.id?.replace(/^minescape\./, '').replace(/_broken$/, '').replaceAll('.', '/');
+    const type = avif.includes(name) ? 'avif' : webp.includes(name) ? 'webp' : null;
+    return type && `/img/items/${name}.${type}?v=${version}`;
+}
+
+async function showItemPicture(item) {
+    const url = await itemImageUrl(item).catch(() => null);
+    if (currentItemSymbol !== item.symbol) return;
+    if (!url) return hideItemPicture();
+    const image = new Image();
+    image.alt = item.name;
+    image.src = url;
+    try {
+        await image.decode();
+    } catch {
+        // A browser that can't show the picture's format.
+        if (currentItemSymbol === item.symbol) hideItemPicture();
+        return;
+    }
+    if (currentItemSymbol !== item.symbol) return;
+    // Pictures this small are the item's own pixels, which stay sharp when enlarged.
+    image.classList.toggle('ge-item-pixels', image.naturalWidth <= 32);
+    const slot = document.getElementById('geItemPicture');
+    slot.replaceChildren(image);
+    slot.hidden = false;
+}
+
+function hideItemPicture() {
+    document.getElementById('geItemPicture').hidden = true;
+}
+
 async function selectItem(item) {
     document.getElementById('searchInput').value = item.name;
     document.getElementById('searchResults').style.display = 'none';
@@ -282,6 +321,7 @@ async function selectItem(item) {
         // Another view was opened meanwhile.
         if (currentItemSymbol !== item.symbol) return;
 
+        showItemPicture(item);
         await displayDetails(detailsData, candlesData);
         displayCandlestickChart(candlesData, item.name);
 
@@ -558,6 +598,7 @@ let shownPlayer = null;
 async function displayUserOffers(userId, userName) {
     const player = shownPlayer = { userId, userName };
     currentItemSymbol = null;
+    hideItemPicture();
     showingInitial = false;
     setRoute('GE', null);
     document.getElementById('candlesChart').style.display = 'none';
