@@ -54,8 +54,18 @@
     image-rendering: pixelated;
 }
 
-/* The picture and name in an offer row. 32 px shows the game's pixels at whole
-   multiples; the negative margin keeps the row as low as its text. */
+/* The rows of the page before, while the next page of offers loads. */
+#detailsTable tbody {
+    transition: opacity .15s;
+}
+
+#detailsTable.ge-loading tbody {
+    opacity: .45;
+}
+
+/* The picture and name in an offer row or a search suggestion. 32 px shows the
+   game's pixels at whole multiples; the negative margin keeps the row as low as
+   its text. */
 .ge-row-item {
     display: flex;
     align-items: center;
@@ -104,10 +114,16 @@
     width: 100%;
 }
 
-/* A found item: its in-game name and the exchange's symbol beside it, below it
-   where both don't fit. */
+/* A found item: its picture, its in-game name and the exchange's symbol beside
+   it, below it where both don't fit. */
 #searchResults div {
+    gap: 8px;
+}
+
+.ge-result-text {
+    display: flex;
     flex-wrap: wrap;
+    align-items: center;
     column-gap: .75rem;
 }
 

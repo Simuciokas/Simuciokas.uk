@@ -30,7 +30,7 @@ Each solver is an independent feature module imported by `_entry.js`. The only s
 | GE | item symbol, e.g. `#GE/MS_ABYSSAL_WHIP` (a name also resolves) | an item is opened; back to `#GE` on View Latest Offers or a player's offers |
 | Anagram, Beacon, Chest | the entry's key (anagram, beacon name, clue text) | an entry is picked from the dropdown (`createTypeaheadSolver` takes `pageId`) |
 
-Symbols rather than names for GE items, because names repeat (two "Chef's Hat" listings). The GE route waits for `itemsReady`, which resolves after Startup has drawn the latest offers, so the item view isn't drawn over.
+Symbols rather than names for GE items, because names repeat (two "Chef's Hat" listings). The GE route waits for `itemsReady`, which resolves once Startup has the item list; the latest offers aren't drawn when an item has been opened by then.
 
 GE rows carry `data-symbol` and `data-price`; right-clicking one opens `.ge-row-menu` (Bootstrap `dropdown-menu`) with Copy link (`routeUrl('GE', symbol)`) and Copy text (`<name> - <price with thousands separators>`). Copying uses the Clipboard API with a hidden-textarea fallback and shows a `.ge-copy-toast`.
 
@@ -63,7 +63,7 @@ Required DOM in `Index.cshtml`: an input/results pair with the IDs above, plus a
 
 ## GE views
 
-`ge.js` switches `#detailsTable` between three modes by toggling `display` on the column TH ids `detailsTableItem` (the Item column) and `detailsTableUser` (the User column) plus showing/hiding the `geLatestFilter`, `geNavigation`, `viewLatestOffers`, and `refreshUserOffers` buttons:
+`showView('latest' | 'item' | 'player')` in `ge.js` switches `#detailsTable` between three modes: `display` on the column TH ids `detailsTableItem` (the Item column) and `detailsTableUser` (the User column), the `geLatestFilter`, `geNavigation`, `viewLatestOffers` and `refreshUserOffers` controls, and the charts:
 
 | View         | Trigger                       | Item col | User col | Toolbar buttons visible       |
 |--------------|-------------------------------|----------|----------|-------------------------------|
@@ -72,6 +72,8 @@ Required DOM in `Index.cshtml`: an input/results pair with the IDs above, plus a
 | User-offers  | Click a User cell             | visible  | hidden   | "View Latest Offers", "Refresh", Hide users |
 
 Per-item rows omit the Item TD; user-offers rows omit the User TD. The sort logic in `ge.js` accounts for this via `visibleHeaders.indexOf(clickedHeader)` rather than raw column-index math, so clicking a header in any view maps to the correct row cell.
+
+A switch happens at once, on the click: whoever calls `showView` puts rows or a message (`showTableMessage`) into the table in the same step, because rows of the view before have the wrong columns. Going back to the latest offers shows the ones loaded before (`initialOffers`, if `initialOffersFor` matches the page and filter) and replaces them only if the new answer differs. On a change of page or filter the old rows stay, dimmed (`.ge-loading`), until the new ones are there. The views fill the table in one go, after the players' names have loaded.
 
 ### Offers far from the market (per-item view)
 
@@ -87,13 +89,21 @@ Items show their in-game names. `Startup` takes them from `_item-names.js`, by t
 
 The search matches the in-game name, the symbol and the exchange's name (`exchangeName`), and shows the symbol beside each found name. `#GE/<name>` links take either name.
 
-### First load and retries
+### Requests to the exchange
 
-The latest offers load through `fetchPatiently`, which tries again after 1, 2 and 4 seconds, because the API refuses requests when too many arrive at once. The table says so after 1.5 seconds, and the "unavailable" banner comes only when the last try fails. `latestLoad` keeps an answer that comes late from drawing over the page or view opened after it.
+Every request goes through `askExchange(path)` in `_exchange.js`. The API refuses an address for 10 seconds after about 100 requests in 10 seconds (measured 2026-12-29: a steady 10 a second was fine, 12 a second was refused at 116 in 10 s; it counts with a delay, so a short burst gets further; `retry-after: 10`). Its 429 comes from Cloudflare without a CORS header, so the page can't read the status: it sees a failed fetch, as without a connection.
+
+- **Fewer requests:** pages of offers load 100 at once (showing 300 items takes 6 requests), a page of fewer than 10 offers is taken as the last, an answer is used again for 30 seconds, and the same request isn't sent twice at once.
+- **Pacing:** at most 80 requests in 10 seconds; the rest wait their turn.
+- **Refusals:** a request that failed twice, while nothing else was answered and shortly after the exchange was answering, counts as refused. All requests then wait 11 seconds.
+- **Other failures** are tried again for 12 seconds, longer than a refusal can last, because another tab can have caused one before the page opened.
+- Whenever requests have to wait for more than a second, `whenExchangeWaits` tells `ge.js`, which asks the user to slow down and counts down (`.ge-slow-down`).
+
+On the first load the table says "still trying" after 1.5 seconds, and the "unavailable" banner comes only when the last try fails. `latestLoad` keeps an answer that comes late from drawing over the page or view opened after it.
 
 ### Item pictures
 
-In the latest-offers and player views each row has the item's picture before its name (`itemCell`), 32 px so that the game's 16 and 32 px pictures are shown at whole multiples. They load lazily: a player can have thousands of offers. Rows without a picture keep its place free.
+In the latest-offers and player views and in the search suggestions each row has the item's picture before its name (`pictureSlot`), 32 px so that the game's 16 and 32 px pictures are shown at whole multiples. They load lazily: a player can have thousands of offers, and an empty search lists every item. Rows without a picture keep its place free.
 
 In the per-item view, `#geItemPicture`, a small tile in the toolbar left of the buttons, shows the item's picture and enlarges on hover. It sits in the toolbar so that the offers don't move when a picture appears: from 992 px wide it is placed outside the centred buttons, below that it is a 40 px tile beside them. The pictures are drawn from the models in the server's resource pack by a script outside the repo, which writes `wwwroot/img/items/<path>.<avif|webp>` and the list `_item-images.js`. The path is the exchange's item id (`minescape.weapon.iron_sword` → `weapon/iron_sword`) without `_broken`; symbols and names don't work as paths, because Oak Log is both a woodcutting item and a building block.
 
@@ -115,7 +125,7 @@ Both clickable classes live in `wwwroot/css/site.css`, NOT in `Pages/Minescape/I
 
 The API can't filter offers by player (or look players up by name). It does page through all offers of all items: `/exchange/orders/MS.*/<buy|sell>?page=N&pageSize=100` (100 is its maximum, 10 the default). That is about 50 requests for some 4,300 offers (2026-12-29), so `getAllOffers` loads them all and `displayUserOffers` picks out the player's. Asking for each of the 1,800 items instead (`/exchange/symbol/<symbol>`) runs into the API's rate limit, and misses offers of the few items that aren't in the item list.
 
-- `fetchPatiently` retries a failed page three times. If one still fails, the view says so instead of showing part of the offers.
-- `fetchOffers` stops at a page without new offers, not at a short one: `pageSize` is undocumented, and if the API lowered its maximum, every page would be short.
+- If a page still fails after the retries, the view says so instead of showing part of the offers.
+- `fetchOffers` stops at a page without new offers or with fewer than 10, not at any that is shorter than asked for: `pageSize` is undocumented, and if the API lowered its maximum, every page would be short.
 - The offers stay in memory for two minutes, so opening several players in a row loads them once. **Refresh** (`#refreshUserOffers`) loads them again.
 - `shownPlayer` is the player on show, null in the other views. A load that ends after another view was opened draws nothing.
