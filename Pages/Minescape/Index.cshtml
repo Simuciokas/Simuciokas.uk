@@ -322,10 +322,9 @@
                     </div>
 
                     <button class="btn btn-outline-secondary" id="viewLatestOffers" style="display: none;">View Latest Offers</button>
-                    @* Visible only while the user-offers view is active. *@
-                    <button class="btn btn-outline-secondary" id="refreshUserOffers" style="display: none;"
-                            title="Load this player's offers again">
-                        Refresh
+                    @* Loads the view on show again; next to it the age of its offers. *@
+                    <button class="btn btn-outline-secondary" id="geRefresh" disabled>
+                        Refresh <small id="geDataAge"></small>
                     </button>
 
                     @* Hide-users lives OUTSIDE geLatestFilter so it stays visible in the
@@ -359,7 +358,7 @@
                     </div>
 
                     <div class="input-group w-auto">
-                        <input class="form-control" type="text" id="searchInput" placeholder="Search item..." autocomplete="off" style="width: 300px;">
+                        <input class="form-control" type="text" id="searchInput" placeholder="Search item..." autocomplete="off">
                         <div class="input-group-text">
                             <div class="form-check form-switch">
                                 <input class="form-check-input info-switch" type="checkbox" id="fuzzySearchToggle" checked>

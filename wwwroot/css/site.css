@@ -54,6 +54,25 @@
     image-rendering: pixelated;
 }
 
+/* Wide enough for every age, so the toolbar doesn't move. */
+#geDataAge {
+    display: inline-block;
+    min-width: 4.4rem;
+    opacity: .75;
+}
+
+/* The grand exchange's search. Where the container is narrow, the toolbar stays
+   in one row with less of it. */
+#searchInput {
+    width: 300px;
+}
+
+@media (min-width: 992px) and (max-width: 1199.98px) {
+    #searchInput {
+        width: 160px;
+    }
+}
+
 /* The rows of the page before, while the next page of offers loads. */
 #detailsTable tbody {
     transition: opacity .15s;

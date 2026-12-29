@@ -1,7 +1,9 @@
 ﻿import { fuzzyMatch, exactMatch, normalize } from './_search.js';
 import { onDomReady } from './_dom.js';
 import { onFirstShow, onRoute, setRoute, routeUrl } from './tabs.js';
-import { askExchange, forgetAnswers, whenExchangeWaits } from './_exchange.js';
+import { askExchange, whenExchangeWaits } from './_exchange.js';
+import { keep, dropOldCopies } from './_kept.js';
+import { loadPlayerNames, playerName } from './_player-names.js';
 
 // Chart.js + financial/zoom plugins are >100 KB and only used inside this
 // module. Defer the cost until the GE tab actually renders a chart. The
@@ -23,16 +25,9 @@ const units = [
     { value: 1e6, symbol: 'M' },  // Million
     { value: 1e3, symbol: 'k' }   // Thousand
 ];
-let initialOffers = [];
-// The page and filter that initialOffers belong to, as settingsKey() gives it.
-let initialOffersFor = null;
 // The exchange's items: symbol, name as in the game, the exchange's own name
 // for it, and the address of its picture, null without one.
 let items = [];
-// Counts the loads of the latest offers: one that answers late must not draw
-// over the page opened after it.
-let latestLoad = 0;
-const userCache = {};
 let candleChart, volumeChart;
 
 // Set of usernames the user has checked to filter OUT of the latest-offers
@@ -68,10 +63,18 @@ for (let i = 10; i <= 300; i += 10) {
         select.appendChild(option);
 }
 
-// Three startup network calls to api.gameslabs.net only make sense if the user
-// actually opens the GE tab. tabs.js fires this on first activation (or
-// immediately if the user lands on #GE).
-onFirstShow('GE', Startup);
+// ----- Loading and drawing a view ----------------------------------------
+
+// Counts the views and pages opened: what loads late must not draw over the one
+// opened after it.
+let viewCount = 0;
+// The data on show as JSON, null while there is only a message or the rows of
+// the page before.
+let drawnData = null;
+// When the data on show was loaded, null without any.
+let loadedAt = null;
+
+const refreshButton = document.getElementById('geRefresh');
 
 // Switches the toolbar, the table's columns and the charts to a view: 'latest',
 // 'item' or 'player'. Its rows follow at once or after a message, so that the
@@ -80,7 +83,6 @@ function showView(view) {
     const show = (id, shown) => { document.getElementById(id).style.display = shown ? '' : 'none'; };
     show('geLatestFilter', view === 'latest');
     show('viewLatestOffers', view !== 'latest');
-    show('refreshUserOffers', view === 'player');
     // The columns that would say the same in every row.
     show('detailsTableItem', view !== 'item');
     show('detailsTableUser', view !== 'player');
@@ -91,62 +93,124 @@ function showView(view) {
     navigation.classList.toggle('d-none', view !== 'latest');
     document.getElementById('detailsTable').classList.remove('ge-loading');
     if (view !== 'item') hideItemPicture();
+    drawnData = null;
+    showAge(null);
+    viewCount++;
 }
 
-const settingsKey = ({ page, itemsPerType, mode }) => `${mode} ${page} ${itemsPerType}`;
-
-// Whether this load of the latest offers is still the one to show.
-const isLatestShown = load => load === latestLoad && !currentItemSymbol && !shownPlayer;
-
-// Shows the latest offers. Coming back from another view, those loaded before
-// are there at once and get replaced if there are new ones. On a change of page
-// or filter the rows are dimmed until the new ones are there.
-async function ViewInitialOffers() {
-    const returning = Boolean(currentItemSymbol || shownPlayer);
-    shownPlayer = null;
-    currentItemSymbol = null;
-    showView('latest');
-    const load = ++latestLoad;
-    const settings = GetSettings();
-    const wanted = settingsKey(settings);
-    const table = document.getElementById('detailsTable');
-    const alreadyLoaded = returning && initialOffersFor === wanted;
-    if (alreadyLoaded) displayInitial(load);
-    else if (returning) showTableMessage('Loading the latest offers…', 'text-muted');
-    else table.classList.add('ge-loading');
-
+// Draws what `loading` gives, as { data, at }, into the view just opened or
+// refreshed. Until then, and if it fails, rows already on show stay.
+async function fillView(what, loading, draw) {
+    const count = viewCount;
+    const isShown = () => count === viewCount;
+    refreshButton.disabled = true;
     try {
-        // The API gives at most OFFERS_PER_PAGE at once, so a longer page comes in equal parts.
-        const { page, itemsPerType, mode } = settings;
-        let parts = Math.ceil(itemsPerType / OFFERS_PER_PAGE);
-        while (itemsPerType % parts) parts++;
-        const queries = Array.from({ length: parts }, (_, i) =>
-            `page=${(page - 1) * parts + i + 1}&pageSize=${itemsPerType / parts}`);
-        const types = mode === 'both' ? ['sell', 'buy'] : [mode];
+        // Rows need the items' names.
+        const [{ data, at }] = await Promise.all([loading, itemsReady]);
+        if (!isShown()) return;
+        // The same rows stay as they are: the user may have sorted them.
+        const json = JSON.stringify(data);
+        if (json !== drawnData) draw(data);
+        drawnData = json;
+        showAge(at);
+    } catch (error) {
+        console.error(`GE: loading ${what} failed:`, error);
+        if (!isShown()) return;
+        if (drawnData) {
+            const toast = showToast("Couldn't load newer offers, the exchange isn't answering. Try again in a moment.", 'ge-refresh-failed');
+            setTimeout(() => toast.remove(), 4000);
+        } else {
+            showTableMessage(`Couldn't load ${what}, the exchange isn't answering. Use Refresh to try again.`, 'text-warning');
+        }
+    }
+    document.getElementById('detailsTable').classList.remove('ge-loading');
+    refreshButton.disabled = false;
+}
+
+// The age on the Refresh button.
+function showAge(at) {
+    loadedAt = at;
+    const minutes = Math.floor((Date.now() - at) / 60_000);
+    const hours = Math.floor(minutes / 60);
+    document.getElementById('geDataAge').textContent = at === null ? ''
+        : minutes < 1 ? 'just now'
+        : hours < 1 ? `${minutes} min ago`
+        : hours < 24 ? `${hours} h ago`
+        : `${Math.floor(hours / 24)} d ago`;
+    refreshButton.title = at === null ? 'Load the offers again'
+        : `Loaded ${new Date(at).toLocaleString()}. Click to load the offers again.`;
+}
+setInterval(() => showAge(loadedAt), 30_000);
+
+refreshButton.addEventListener('click', () => {
+    document.getElementById('detailsTable').classList.add('ge-loading');
+    const now = Date.now();
+    if (shownPlayer) fillPlayerView(shownPlayer, now);
+    else if (currentItemSymbol) fillItemView(items.find(i => i.symbol === currentItemSymbol), now);
+    // The first load failed.
+    else if (!items.length) Startup();
+    else fillLatestView(now);
+});
+
+// The time of the newest offer seen of each item (by symbol), player (by id) and
+// of all. A copy from before that would hide an offer the user has just seen.
+const newestSeen = new Map();
+
+function noteOffers(offers) {
+    for (const { symbol, user, timestamp } of offers) {
+        for (const key of [symbol, user, 'all']) {
+            if (timestamp > (newestSeen.get(key) ?? 0)) newestSeen.set(key, timestamp);
+        }
+    }
+}
+
+const newestOf = key => newestSeen.get(key) ?? 0;
+
+// ----- Latest offers -----------------------------------------------------
+
+// Pages loaded before the last refresh don't match those loaded after it.
+let latestRefreshedAt = 0;
+
+const latestKey = ({ page, itemsPerType, mode }) => `latest ${mode} ${page} ${itemsPerType}`;
+
+async function loadLatest(settings, notBefore = 0) {
+    // The API gives at most OFFERS_PER_PAGE at once, so a longer page comes in equal parts.
+    const { page, itemsPerType, mode } = settings;
+    let parts = Math.ceil(itemsPerType / OFFERS_PER_PAGE);
+    while (itemsPerType % parts) parts++;
+    const queries = Array.from({ length: parts }, (_, i) =>
+        `page=${(page - 1) * parts + i + 1}&pageSize=${itemsPerType / parts}`);
+    const types = mode === 'both' ? ['sell', 'buy'] : [mode];
+    const copy = await keep(latestKey(settings), async () => {
         const loaded = await Promise.all(types.flatMap(type =>
             queries.map(query => askExchange(`exchange/orders/MS.*/${type}?${query}`))));
-        // Another page or view was opened meanwhile.
-        if (!isLatestShown(load)) return;
-
-        const offers = newestFirst(loaded.flat());
-        // The rows are the same: leave them alone.
-        if (alreadyLoaded && JSON.stringify(offers) === JSON.stringify(initialOffers)) return;
-        initialOffers = offers;
-        initialOffersFor = wanted;
-        await displayInitial(load);
-    } catch (error) {
-        console.error('Error fetching data:', error);
-        if (isLatestShown(load) && !alreadyLoaded) {
-            showTableMessage("Couldn't load the offers, the exchange isn't answering. Try again in a moment.", 'text-warning');
-        }
-    } finally {
-        if (load === latestLoad) table.classList.remove('ge-loading');
-    }
+        return newestFirst(loaded.flat());
+    }, Math.max(notBefore, latestRefreshedAt, newestOf('all')));
+    latestRefreshedAt = Math.max(latestRefreshedAt, notBefore);
+    noteOffers(copy.data);
+    await loadPlayerNames(copy.data.map(offer => offer.user));
+    return copy;
 }
 
 function newestFirst(entries) {
     return entries.map(({ symbol, type, price, amount, user, timestamp }) =>
         ({ symbol, type, price, amount, user, timestamp })).sort((a, b) => b.timestamp - a.timestamp);
+}
+
+function fillLatestView(notBefore) {
+    return fillView('the offers', loadLatest(GetSettings(), notBefore), displayLatest);
+}
+
+// Shows the latest offers. On a change of page or filter the rows are dimmed
+// until the new ones are there.
+function ViewInitialOffers() {
+    const returning = Boolean(currentItemSymbol || shownPlayer);
+    shownPlayer = null;
+    currentItemSymbol = null;
+    showView('latest');
+    if (returning) showTableMessage('Loading the latest offers…', 'text-muted');
+    else document.getElementById('detailsTable').classList.add('ge-loading');
+    fillLatestView();
 }
 
 async function Startup() {
@@ -158,52 +222,35 @@ async function Startup() {
         }
     } catch { /* storage blocked */ }
 
-    const endpoints = {
-        exchange: 'exchange/',
-        sell:     'exchange/orders/MS.*/sell',
-        buy:      'exchange/orders/MS.*/buy',
-    };
+    setTimeout(dropOldCopies, 5000);
 
-    const load = ++latestLoad;
+    document.getElementById('ge-data-warning')?.remove();
+    showView('latest');
+    const count = viewCount;
     showTableMessage('Loading offers…', 'text-muted');
     const slowNotice = setTimeout(() => {
-        if (load === latestLoad) showTableMessage('The exchange is slow to answer, still trying…', 'text-muted');
+        if (count === viewCount) showTableMessage('The exchange is slow to answer, still trying…', 'text-muted');
     }, 1500);
+    const filled = fillLatestView();
+
     // Without the lists the page works, only without pictures or in-game names.
-    const [settled, names, images] = await Promise.all([
-        Promise.allSettled(Object.values(endpoints).map(path => askExchange(path))),
+    const [exchange, names, images] = await Promise.all([
+        keep('items', () => askExchange('exchange/')).catch(error => {
+            console.error('GE: loading the items failed:', error);
+            showGEUnavailableBanner();
+        }),
         import('./_item-names.js').then(list => list.names, () => ({})),
         import('./_item-images.js').catch(() => null),
     ]);
-    clearTimeout(slowNotice);
-    const [exchange, sell, buy] = settled;
-    const failed = Object.keys(endpoints).filter((_, i) => settled[i].status !== 'fulfilled');
-
-    if (exchange.status === 'fulfilled') {
-        items = exchange.value.map(entry => ({
-            symbol: entry.symbol,
-            name: names[entry.buy.item] ?? entry.buy.name,
-            exchangeName: entry.buy.name,
-            picture: images && pictureUrl(images, entry.buy.item),
-        }));
-    }
-
-    if (load === latestLoad && (sell.status === 'fulfilled' || buy.status === 'fulfilled')) {
-        initialOffers = newestFirst([sell, buy].flatMap(result => result.value ?? []));
-        // What these requests give: the first page of both types.
-        if (failed.length === 0) initialOffersFor = settingsKey({ page: 1, itemsPerType: 10, mode: 'both' });
-    }
-
-    if (failed.length > 0) {
-        failed.forEach((key, i) => console.warn(
-            `GE: ${key} endpoint failed:`, settled[Object.keys(endpoints).indexOf(key)].reason
-        ));
-        showGEUnavailableBanner(failed);
-    }
-
-    // First, so that a link to an item opens it without showing the latest offers.
+    items = (exchange?.data ?? []).map(entry => ({
+        symbol: entry.symbol,
+        name: names[entry.buy.item] ?? entry.buy.name,
+        exchangeName: entry.buy.name,
+        picture: images && pictureUrl(images, entry.buy.item),
+    }));
     markItemsReady();
-    await displayInitial(load);
+    await filled;
+    clearTimeout(slowNotice);
 }
 
 // #GE/<symbol> opens that item's offers; its name in the game or on the
@@ -215,7 +262,7 @@ onRoute('GE', async value => {
     if (item) selectItem(item);
 });
 
-function showGEUnavailableBanner(failedKeys) {
+function showGEUnavailableBanner() {
     onDomReady(() => {
         if (document.getElementById('ge-data-warning')) return;
         const ge = document.getElementById('GE');
@@ -225,8 +272,8 @@ function showGEUnavailableBanner(failedKeys) {
         banner.className = 'alert alert-warning';
         banner.setAttribute('role', 'alert');
         banner.textContent =
-            `Live Grand Exchange data is unavailable right now (${failedKeys.join(', ')}). ` +
-            `Search and the offers table will be empty. Try refreshing in a few minutes.`;
+            'Live Grand Exchange data is unavailable right now, so the search finds no items. ' +
+            'Use Refresh to try again in a few minutes.';
         ge.prepend(banner);
     });
 }
@@ -368,7 +415,7 @@ function hideItemPicture() {
     document.getElementById('geItemPicture').hidden = true;
 }
 
-async function selectItem(item) {
+function selectItem(item) {
     document.getElementById('searchInput').value = item.name;
     document.getElementById('searchResults').style.display = 'none';
     currentItemSymbol = item.symbol;
@@ -377,48 +424,36 @@ async function selectItem(item) {
     showView('item');
     showItemPicture(item);
     showTableMessage(`Loading offers for ${item.name}…`, 'text-muted');
+    fillItemView(item);
+}
 
-    try {
-        const [offers, candles] = await Promise.all([
-            fetchItemOffers(item.symbol),
-            askExchange(`exchange/symbol/${item.symbol}/candles?timeFrame=day`),
-            loadChartLibrary(),
-        ]);
-        // Another view was opened meanwhile.
-        if (currentItemSymbol !== item.symbol) return;
-        await resolveUsers([...offers.buy, ...offers.sell]);
-        if (currentItemSymbol !== item.symbol) return;
-
+function fillItemView(item, notBefore) {
+    fillView(`the offers for ${item.name}`, loadItem(item.symbol, notBefore), ({ offers, candles }) => {
         displayDetails(offers, candles);
         if (!offers.buy.length && !offers.sell.length) {
             showTableMessage(`Nobody is buying or selling ${item.name} right now.`, 'text-muted');
         }
         displayCandlestickChart(candles, item.name);
-    } catch (error) {
-        console.error('Error fetching item details or candles:', error);
-        if (currentItemSymbol === item.symbol) {
-            showTableMessage(`Couldn't load the offers for ${item.name}, the exchange isn't answering. Try again in a moment.`, 'text-warning');
-        }
-    }
+    });
 }
 
-// Loads the names of the offers' players into userCache.
-async function resolveUsers(offers) {
-    await Promise.all([...new Set(offers.map(offer => offer.user))].map(resolveUser));
-}
-
-async function resolveUser(userId) {
-    if (userCache[userId]) {
-        return userCache[userId];
-    }
-    try {
-        const { name } = await askExchange(`users/${userId}`, { patient: false });
-        userCache[userId] = name;
-        return name;
-    } catch (error) {
-        console.error('Error resolving user:', error);
-        return userId;
-    }
+// An item's offers and daily chart, as { offers: { buy, sell }, candles }.
+async function loadItem(symbol, notBefore = 0) {
+    const load = async () => {
+        const [offers, candles] = await Promise.all([
+            fetchItemOffers(symbol),
+            askExchange(`exchange/symbol/${symbol}/candles?timeFrame=day`),
+        ]);
+        return { offers, candles };
+    };
+    const [copy] = await Promise.all([
+        keep(`item ${symbol}`, load, Math.max(notBefore, newestOf(symbol))),
+        loadChartLibrary(),
+    ]);
+    const offers = [...copy.data.offers.buy, ...copy.data.offers.sell];
+    noteOffers(offers);
+    await loadPlayerNames(offers.map(offer => offer.user));
+    return copy;
 }
 
 function formatNumber(num) {
@@ -450,20 +485,14 @@ function showTableMessage(text, style) {
     table.style.display = 'table';
 }
 
-// Draws initialOffers, all rows at once, unless another view was opened or newer
-// offers came while the players' names were loading.
-async function displayInitial(load) {
-    const offers = initialOffers;
-    await resolveUsers(offers);
-    if (!isLatestShown(load) || offers !== initialOffers) return;
-
+function displayLatest(offers) {
     const table = document.getElementById('detailsTable');
     const tbody = table.querySelector('tbody');
     tbody.innerHTML = '';
 
     for (const entry of offers) {
         const row = document.createElement('tr');
-        const username = userCache[entry.user] ?? entry.user;
+        const username = playerName(entry.user);
         row.dataset.username = username;
         row.dataset.symbol = entry.symbol;
         row.dataset.price = entry.price;
@@ -486,7 +515,7 @@ async function displayInitial(load) {
     }
 
     table.style.display = 'table';
-    rebuildUserFilterDropdown(initialOffers.map(o => userCache[o.user] ?? o.user));
+    rebuildUserFilterDropdown(offers.map(o => playerName(o.user)));
     applyUserFilter();
 }
 
@@ -554,7 +583,7 @@ function displayDetails(data, candles) {
 
     const offerRow = entry => {
         const row = document.createElement('tr')
-        const username = userCache[entry.user] ?? entry.user
+        const username = playerName(entry.user)
         row.dataset.username = username
         row.dataset.symbol = entry.symbol ?? currentItemSymbol
         row.dataset.price = entry.price
@@ -589,7 +618,7 @@ function displayDetails(data, candles) {
     table.style.display = 'table'
     // Per-item view shares the same hiddenUsers Set as the latest view, so a
     // filter applied here also applies after going back to View Latest Offers.
-    rebuildUserFilterDropdown(combined.map(o => userCache[o.user] ?? o.user));
+    rebuildUserFilterDropdown(combined.map(o => playerName(o.user)));
     applyUserFilter();
 }
 
@@ -597,7 +626,6 @@ function displayDetails(data, candles) {
 
 const OFFERS_PER_PAGE = 100; // the most the API gives
 const SHORTEST_FULL_PAGE = 10; // what the API gives when not asked for a size
-const OFFERS_KEPT_MS = 2 * 60 * 1000;
 
 // All buy or sell offers of the items whose symbol matches the pattern. Goes on
 // until a page brings nothing new or fewer offers than any full page has. The
@@ -628,46 +656,36 @@ async function fetchItemOffers(symbol) {
     };
 }
 
-// Every offer on the exchange, about 50 requests. Kept for a short while, so
-// looking at several players in a row loads them once.
-let allOffers = null;
-let allOffersLoadedAt = 0;
-
-async function getAllOffers() {
-    if (allOffers && Date.now() - allOffersLoadedAt < OFFERS_KEPT_MS) return allOffers;
-    allOffers = (await Promise.all([fetchOffers('MS.*', 'buy', 3), fetchOffers('MS.*', 'sell', 3)])).flat();
-    allOffersLoadedAt = Date.now();
-    return allOffers;
-}
-
 // ----- User-offers view --------------------------------------------------
 
 // The player whose offers are shown, null in the other views.
 let shownPlayer = null;
 
-// Shows a player's offers. The API can't filter offers by player, so this picks
-// them out of all of them.
-async function displayUserOffers(userId, userName) {
-    const player = shownPlayer = { userId, userName };
+function displayUserOffers(userId, userName) {
+    shownPlayer = { userId, userName };
     currentItemSymbol = null;
     setRoute('GE', null);
     showView('player');
-
-    const tbody = document.getElementById('detailsTable').querySelector('tbody');
     showTableMessage(`Looking for ${userName}'s offers…`, 'text-muted');
+    fillPlayerView(shownPlayer);
+}
 
-    let offers;
-    try {
-        offers = await getAllOffers();
-    } catch (error) {
-        console.warn('GE: loading all offers failed:', error);
-        if (shownPlayer === player) showTableMessage("Couldn't load the offers, the exchange isn't answering. Use Refresh to try again.", 'text-warning');
-        return;
-    }
-    // Another view was opened meanwhile.
-    if (shownPlayer !== player) return;
+function fillPlayerView({ userId, userName }, notBefore) {
+    fillView(`${userName}'s offers`, loadPlayerOffers(userId, notBefore), offers => displayPlayer(userName, offers));
+}
 
-    const userOffers = offers.filter(offer => offer.user === userId).sort((a, b) => b.timestamp - a.timestamp);
+// The API can't filter offers by player, so this picks them out of all offers on
+// the exchange, about 50 requests.
+async function loadPlayerOffers(userId, notBefore = 0) {
+    const { data, at } = await keep('all offers', async () =>
+        (await Promise.all([fetchOffers('MS.*', 'buy', 3), fetchOffers('MS.*', 'sell', 3)])).flat(),
+        Math.max(notBefore, newestOf(userId)));
+    noteOffers(data);
+    return { data: newestFirst(data.filter(offer => offer.user === userId)), at };
+}
+
+function displayPlayer(userName, userOffers) {
+    const tbody = document.getElementById('detailsTable').querySelector('tbody');
     tbody.innerHTML = '';
     if (!userOffers.length) showTableMessage(`No active offers found for ${userName}.`, 'text-muted');
 
@@ -1034,13 +1052,6 @@ document.getElementById('viewLatestOffers').addEventListener("click", function (
     ViewInitialOffers();
 });
 
-document.getElementById('refreshUserOffers').addEventListener('click', function () {
-    if (!shownPlayer) return;
-    allOffers = null;
-    forgetAnswers();
-    displayUserOffers(shownPlayer.userId, shownPlayer.userName);
-});
-
 // Debounce the typeahead so fuzzyMatch over the full item list runs at most
 // once per ~120ms of typing rather than on every keystroke.
 let searchDebounce;
@@ -1330,7 +1341,7 @@ function applyUserFilter() {
 }
 
 // Takes the raw username array for the rows currently in the table (called by
-// both displayInitial and displayDetails). Dedupes, sorts, and re-renders the
+// both displayLatest and displayDetails). Dedupes, sorts, and re-renders the
 // dropdown contents while preserving the checked state from hiddenUsers.
 function rebuildUserFilterDropdown(usernames) {
     const list = document.getElementById('geUserFilterList');
@@ -1416,3 +1427,7 @@ function parseAbbreviatedNumber(value) {
 
     return cleanNum * (multipliers[suffix] || 1);
 }
+
+// The exchange is only asked once the user opens the tab: tabs.js calls this then,
+// or at once if the page opens on #GE. Last, as it uses all of the above.
+onFirstShow('GE', Startup);

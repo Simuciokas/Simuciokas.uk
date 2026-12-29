@@ -258,9 +258,9 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
 
         await ctx.RouteAsync("**/exchange/", async route =>
             await route.FulfillAsync(new() { ContentType = "application/json", Body = mockExchange }));
-        await ctx.RouteAsync("**/exchange/orders/MS.*/sell", async route =>
+        await ctx.RouteAsync("**/exchange/orders/MS.*/sell?*", async route =>
             await route.FulfillAsync(new() { ContentType = "application/json", Body = mockSell }));
-        await ctx.RouteAsync("**/exchange/orders/MS.*/buy", async route =>
+        await ctx.RouteAsync("**/exchange/orders/MS.*/buy?*", async route =>
             await route.FulfillAsync(new() { ContentType = "application/json", Body = mockBuy }));
 
         await page.GotoAsync("/Minescape#GE");

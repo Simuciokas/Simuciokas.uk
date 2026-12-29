@@ -19,7 +19,7 @@
 
 <h2>Third-party services used from your browser</h2>
 <ul>
-    <li><code>api.gameslabs.net</code> &mdash; the Grand Exchange tab fetches live market data directly from this GamesLabs Minescape API when you open it. Your IP address is visible to that endpoint as a normal HTTP request. No other data about you is sent &mdash; the requests are read-only queries for public market data. If you never open the GE tab, no requests are made.</li>
+    <li><code>api.gameslabs.net</code> &mdash; the Grand Exchange tab fetches market data directly from this GamesLabs Minescape API when you open it. Your IP address is visible to that endpoint as a normal HTTP request. No other data about you is sent &mdash; the requests are read-only queries for public market data. If you never open the GE tab, no requests are made.</li>
     @if (MapTiles.Url == null)
     {
         <li><code>map.minescape.net</code> &mdash; the in-game map view loads its tile images from this host. Your IP and the tile coordinates being viewed are visible to that endpoint while you pan or zoom the map.</li>
@@ -34,10 +34,11 @@
 <p>Submissions and feedback are kept for as long as they are useful for improving the site. Uploaded screenshots are stored on the server filesystem. There is no automated deletion; if you want a specific submission removed, contact me.</p>
 
 <h2>Cookies and local storage</h2>
-<p>The site uses <code>localStorage</code> only for usability, not tracking:</p>
+<p>The site keeps a few things in your browser (in <code>localStorage</code> and the browser&rsquo;s cache) only for usability, not tracking. They are not sent to me:</p>
 <ul>
     <li>Your theme preference (light/dark/auto).</li>
     <li>The categories you have hidden on the map.</li>
+    <li>Grand Exchange data you have looked at, so that it doesn&rsquo;t have to be loaded each time: the item list, offers and price charts for a day, and the names of players with offers for a year.</li>
 </ul>
 <p>No tracking cookies are set by this site directly. Cloudflare may set its own cookies for security purposes.</p>
 
