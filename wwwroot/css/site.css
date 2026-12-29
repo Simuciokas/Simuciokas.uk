@@ -40,6 +40,24 @@
     width: 100%;
 }
 
+/* The Puzzle Box solution, step by step (puzzle.js): text, picture, slider and
+   step number below each other. */
+.puzzle-steps {
+    display: grid;
+    justify-items: start;
+    margin-top: 1.5rem;
+    user-select: none; /* fast clicks on the picture would select the text */
+}
+
+    .puzzle-steps canvas {
+        cursor: pointer;
+    }
+
+    .puzzle-steps .form-range {
+        width: 300px; /* as wide as the picture */
+        margin-top: .5rem;
+    }
+
 
 body {
     padding-bottom: 60px;

@@ -7,6 +7,7 @@
 // follow in any order.
 import './data.js';
 import './tabs.js';
+import './_screenshot-tips.js';
 import './puzzle.js';
 import './light.js';
 import './cypher.js';

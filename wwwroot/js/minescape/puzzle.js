@@ -10,13 +10,11 @@ const colors = {
 
 const canvas = document.getElementById('PuzzleOffscreenCanvas')
 const ctx = canvas.getContext('2d')
-var solutionContext = null
-var solutionCanvas = null
-var solutionTileSize = 75
-var solutionInitial = null
-var solutionStep = 0
-var solutionSteps = null
-// One pre-rendered <canvas> per solved-tile index. Lets DrawSolution paint the
+const TILE_SIZE = 75
+// The solution's moves, and the tiles before the first one and after each.
+let solutionMoves = []
+let solutionStates = []
+// One pre-rendered <canvas> per solved-tile index. Lets drawStep paint the
 // actual picture fragment for each cell instead of a numbered grey square.
 // Rebuilt each time Solve() runs against a fresh upload.
 var solutionTileCanvases = []
@@ -107,7 +105,7 @@ function Solve() {
     // The state read, for checking a screenshot's reading without solving it.
     solutionDiv.dataset.state = initialState.join(',')
 
-    // Pre-render each solved tile to its own small canvas so DrawSolution can
+    // Pre-render each solved tile to its own small canvas so drawStep can
     // just drawImage() it, scaled.
     solutionTileCanvases = read.solvedCells.map(cell => {
         const size = Math.max(1, Math.round(cell.w))
@@ -122,9 +120,7 @@ function Solve() {
     solutionDiv.innerText = 'Solving…'
     solvePuzzle(initialState, initialState.indexOf(15)).then(ans => {
         if (token !== solveToken) return
-        solutionInitial = initialState
-        solutionSteps = ans
-        ResetSolution()
+        showSolution(initialState, ans)
     }).catch(e => {
         if (token !== solveToken) return
         solutionDiv.innerText = e.message === 'timeout'
@@ -134,46 +130,69 @@ function Solve() {
     });
 }
 
-function ResetSolution() {
-    let solutionDiv = document.getElementById('solution')
-    solutionDiv.innerHTML = "<br /><span>Click on the drawing to show the next step</span><br />"
-    solutionStep = 0
-    let resetButton = document.createElement("button")
-    resetButton.innerText = "Reset to beginning"
+// Which tile a move slides into the empty cell, counted from that cell.
+const MOVED_TILE = { u: 4, d: -4, l: 1, r: -1 }
 
-    resetButton.addEventListener('click', () => {
-        ResetSolution()
-    })
+const movedTileIndex = (tiles, move) => tiles.indexOf(15) + MOVED_TILE[move]
 
-    solutionCanvas = document.createElement("canvas")
-    solutionCanvas.width = 300
-    solutionCanvas.height = 300
-    solutionDiv.appendChild(solutionCanvas)
-    //solutionDiv.appendChild(resetButton)
-    solutionContext = solutionCanvas.getContext('2d');
-
-    DrawSolution()
-
-    solutionCanvas.addEventListener('click', () => {
-        const direction = solutionSteps[solutionStep]
-        moveTile(direction)
-        solutionStep++
-        DrawSolution()
-    });
+function tilesAfter(tiles, move) {
+    const next = [...tiles]
+    const moved = movedTileIndex(tiles, move)
+    next[tiles.indexOf(15)] = tiles[moved]
+    next[moved] = 15
+    return next
 }
 
-function DrawSolution() {
-    solutionContext.clearRect(0, 0, solutionCanvas.width, solutionCanvas.height);
-    // Draw each tile
-    for (let i = 0; i < solutionInitial.length; i++) {
-        const tile = solutionInitial[i];
-        const x = (i % 4) * solutionTileSize;
-        const y = Math.floor(i / 4) * solutionTileSize;
+// Shows the solution as a picture of one step at a time. A click on it goes to
+// the next step, the slider to any.
+function showSolution(tiles, moves) {
+    solutionMoves = moves
+    solutionStates = [tiles]
+    for (const move of moves) solutionStates.push(tilesAfter(solutionStates.at(-1), move))
+
+    const solutionDiv = document.getElementById('solution')
+    solutionDiv.innerHTML = `
+        <span class="puzzle-steps">
+            <span>Click the picture for the next step, or drag the slider to any step</span>
+            <canvas width="${4 * TILE_SIZE}" height="${4 * TILE_SIZE}"></canvas>
+            <input type="range" class="form-range" min="0" max="${moves.length}" value="0" aria-label="Step">
+            <output></output>
+        </span>`
+    const picture = solutionDiv.querySelector('canvas')
+    const slider = solutionDiv.querySelector('input')
+    const label = solutionDiv.querySelector('output')
+
+    const show = () => {
+        const step = slider.valueAsNumber
+        drawStep(picture.getContext('2d'), step)
+        label.innerText = moves.length === 0 ? 'Already solved'
+            : step === moves.length ? `Solved in ${moves.length} moves`
+            : `Step ${step + 1} of ${moves.length}`
+        slider.setAttribute('aria-valuetext', label.innerText)
+    }
+    slider.addEventListener('input', show)
+    picture.addEventListener('click', () => {
+        slider.stepUp()
+        show()
+        // From here the arrow keys go one step back or on.
+        slider.focus({ preventScroll: true })
+    })
+    show()
+}
+
+// Draws the tiles after that many moves, with the next one to click marked.
+function drawStep(context, step) {
+    const tiles = solutionStates[step]
+    context.clearRect(0, 0, context.canvas.width, context.canvas.height)
+    for (let i = 0; i < tiles.length; i++) {
+        const tile = tiles[i];
+        const x = (i % 4) * TILE_SIZE;
+        const y = Math.floor(i / 4) * TILE_SIZE;
 
         if (tile === 15) {
             // Empty slot — flat black, no image.
-            solutionContext.fillStyle = colors.empty;
-            solutionContext.fillRect(x, y, solutionTileSize, solutionTileSize);
+            context.fillStyle = colors.empty;
+            context.fillRect(x, y, TILE_SIZE, TILE_SIZE);
             continue;
         }
 
@@ -181,81 +200,30 @@ function DrawSolution() {
         if (tileCanvas) {
             // Paint the actual picture fragment from the original screenshot,
             // scaled up to the solution tile size.
-            solutionContext.drawImage(tileCanvas, x, y, solutionTileSize, solutionTileSize);
+            context.drawImage(tileCanvas, x, y, TILE_SIZE, TILE_SIZE);
         } else {
             // Fallback in case the canvases weren't built (shouldn't happen
             // after a successful Solve()): grey square + tile number.
-            solutionContext.fillStyle = colors.tile;
-            solutionContext.fillRect(x, y, solutionTileSize, solutionTileSize);
-            solutionContext.fillStyle = '#000';
-            solutionContext.font = '24px Arial';
-            solutionContext.textAlign = 'center';
-            solutionContext.textBaseline = 'middle';
-            solutionContext.fillText(tile, x + solutionTileSize / 2, y + solutionTileSize / 2);
+            context.fillStyle = colors.tile;
+            context.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+            context.fillStyle = '#000';
+            context.font = '24px Arial';
+            context.textAlign = 'center';
+            context.textBaseline = 'middle';
+            context.fillText(tile, x + TILE_SIZE / 2, y + TILE_SIZE / 2);
         }
     }
 
-    // Highlight the tile to move
-    highlightMove();
-}
+    if (step === solutionMoves.length) return
+    const moved = movedTileIndex(tiles, solutionMoves[step])
+    const x = (moved % 4) * TILE_SIZE;
+    const y = Math.floor(moved / 4) * TILE_SIZE;
 
-// Function to highlight the tile to move
-function highlightMove() {
-    const emptyIndex = solutionInitial.indexOf(15);
-    const direction = solutionSteps[solutionStep];
-    let tileToMoveIndex;
-
-    switch (direction) {
-        case 'u':
-            tileToMoveIndex = emptyIndex + 4;
-            break;
-        case 'd':
-            tileToMoveIndex = emptyIndex - 4;
-            break;
-        case 'l':
-            tileToMoveIndex = emptyIndex + 1;
-            break;
-        case 'r':
-            tileToMoveIndex = emptyIndex - 1;
-            break;
-    }
-
-    if (tileToMoveIndex !== undefined && tileToMoveIndex >= 0 && tileToMoveIndex < solutionInitial.length) {
-        const x = (tileToMoveIndex % 4) * solutionTileSize;
-        const y = Math.floor(tileToMoveIndex / 4) * solutionTileSize;
-
-        // Translucent red wash + thick border so the underlying tile image
-        // stays readable while still standing out as "click this one".
-        solutionContext.fillStyle = 'rgba(255, 0, 0, 0.35)';
-        solutionContext.fillRect(x, y, solutionTileSize, solutionTileSize);
-        solutionContext.lineWidth = 4;
-        solutionContext.strokeStyle = colors.highlight;
-        solutionContext.strokeRect(x + 2, y + 2, solutionTileSize - 4, solutionTileSize - 4);
-    }
-}
-
-// Function to move the tile in the specified direction
-function moveTile(direction) {
-    const emptyIndex = solutionInitial.indexOf(15);
-    let tileToMoveIndex;
-
-    switch (direction) {
-        case 'u':
-            tileToMoveIndex = emptyIndex + 4;
-            break;
-        case 'd':
-            tileToMoveIndex = emptyIndex - 4;
-            break;
-        case 'l':
-            tileToMoveIndex = emptyIndex + 1;
-            break;
-        case 'r':
-            tileToMoveIndex = emptyIndex - 1;
-            break;
-    }
-
-    if (tileToMoveIndex !== undefined && tileToMoveIndex >= 0 && tileToMoveIndex < solutionInitial.length) {
-        // Swap the tiles
-        [solutionInitial[emptyIndex], solutionInitial[tileToMoveIndex]] = [solutionInitial[tileToMoveIndex], solutionInitial[emptyIndex]];
-    }
+    // Translucent red wash + thick border so the underlying tile image
+    // stays readable while still standing out as "click this one".
+    context.fillStyle = 'rgba(255, 0, 0, 0.35)';
+    context.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+    context.lineWidth = 4;
+    context.strokeStyle = colors.highlight;
+    context.strokeRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
 }

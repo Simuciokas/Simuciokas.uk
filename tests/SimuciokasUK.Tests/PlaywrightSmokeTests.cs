@@ -499,7 +499,7 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
 
         // The solver runs on a web worker; the step-through drawing appears
         // when it finishes. Generous timeout (the pattern databases load first).
-        await Expect(page.Locator("#solution")).ToContainTextAsync("Click on the drawing", new() { Timeout = 60_000 });
+        await Expect(page.Locator("#solution")).ToContainTextAsync("Click the picture", new() { Timeout = 60_000 });
     }
 
     // The pattern databases are 4.4 MB and the Puzzle tab is the default one, so
@@ -520,14 +520,14 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
         Assert.Empty(databaseRequests);
 
         await page.Locator("#PuzzleInput").SetInputFilesAsync(FixturePath("puzzle", "puzzle1.png"));
-        await Expect(page.Locator("#solution")).ToContainTextAsync("Click on the drawing", new() { Timeout = 60_000 });
+        await Expect(page.Locator("#solution")).ToContainTextAsync("Click the picture", new() { Timeout = 60_000 });
         var afterFirst = databaseRequests.OrderBy(p => p).ToArray();
         Assert.Equal(4, afterFirst.Length);   // info.json and three zips
         Assert.Equal(afterFirst.Distinct().Count(), afterFirst.Length);
 
         await page.Locator("#PuzzleInput").SetInputFilesAsync(FixturePath("puzzle", "puzzle2.png"));
         await Expect(page.Locator("#solution")).ToHaveAttributeAsync("data-state", "12,10,3,9,5,8,0,15,13,11,2,6,1,14,7,4");
-        await Expect(page.Locator("#solution")).ToContainTextAsync("Click on the drawing", new() { Timeout = 60_000 });
+        await Expect(page.Locator("#solution")).ToContainTextAsync("Click the picture", new() { Timeout = 60_000 });
         Assert.Equal(afterFirst, databaseRequests.OrderBy(p => p).ToArray());
     }
 
