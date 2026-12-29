@@ -485,7 +485,8 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
 
         await page.GotoAsync("/Minescape#GE", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        await Expect(page.Locator("#ge-data-warning")).ToBeVisibleAsync();
+        // It comes after the retries, which take 7 seconds.
+        await Expect(page.Locator("#ge-data-warning")).ToBeVisibleAsync(new() { Timeout = 15_000 });
         await Expect(page.Locator("#ge-data-warning")).ToContainTextAsync("Grand Exchange data is unavailable");
     }
 

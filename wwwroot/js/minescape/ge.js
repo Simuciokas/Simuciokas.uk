@@ -23,7 +23,14 @@ const units = [
     { value: 1e3, symbol: 'k' }   // Thousand
 ];
 let initialOffers = [];
+// The exchange's items: symbol, name as in the game, the exchange's own name
+// for it, and id ("minescape.weapon.iron_sword").
 let items = [];
+// The list of item pictures (_item-images.js), null until it has loaded.
+let itemImages = null;
+// Counts the loads of the latest offers: one that answers late must not draw
+// over the page opened after it.
+let latestLoad = 0;
 const userCache = {};
 let candleChart, volumeChart;
 
@@ -72,6 +79,7 @@ async function ViewInitialOffers() {
     shownPlayer = null;
     currentItemSymbol = null;
     hideItemPicture();
+    const load = ++latestLoad;
     try {
         document.getElementById('detailsTableItem').style.display = ''
         document.getElementById('detailsTableUser').style.display = ''
@@ -81,17 +89,17 @@ async function ViewInitialOffers() {
         const pages = Array.from({ length: settings.pageRange }, (_, i) => settings.page + i)
 
         const sellRequests = (settings.mode === 'sell' || settings.mode === 'both')
-            ? pages.map(p => fetch(`https://api.gameslabs.net/1.0.0/exchange/orders/MS.*/sell?page=${p}`))
+            ? pages.map(p => fetchPatiently(`https://api.gameslabs.net/1.0.0/exchange/orders/MS.*/sell?page=${p}`))
             : []
 
         const buyRequests = (settings.mode === 'buy' || settings.mode === 'both')
-            ? pages.map(p => fetch(`https://api.gameslabs.net/1.0.0/exchange/orders/MS.*/buy?page=${p}`))
+            ? pages.map(p => fetchPatiently(`https://api.gameslabs.net/1.0.0/exchange/orders/MS.*/buy?page=${p}`))
             : []
         
 
-        const allRequests = [...sellRequests, ...buyRequests];
-        const responses = await Promise.all(allRequests);
-        const jsonData = await Promise.all(responses.map(res => res.json()));
+        const jsonData = await Promise.all([...sellRequests, ...buyRequests]);
+        // Another page or view was opened meanwhile.
+        if (load !== latestLoad || currentItemSymbol || shownPlayer) return;
 
         const combinedOffers = jsonData.flat().map(entry => ({
             symbol: entry.symbol,
@@ -125,22 +133,24 @@ async function Startup() {
         buy:      'https://api.gameslabs.net/1.0.0/exchange/orders/MS.*/buy',
     };
 
-    const fetchJson = async (url) => {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-        return res.json();
-    };
-
-    const settled = await Promise.allSettled(
-        Object.values(endpoints).map(fetchJson)
-    );
+    const load = ++latestLoad;
+    const slowNotice = setTimeout(() => {
+        if (load === latestLoad) showTableMessage('The exchange is slow to answer, still trying…', 'text-muted');
+    }, 1500);
+    const [settled, names] = await Promise.all([
+        Promise.allSettled(Object.values(endpoints).map(fetchPatiently)),
+        import('./_item-names.js').then(list => list.names, () => ({})),
+        loadItemImages(),
+    ]);
+    clearTimeout(slowNotice);
     const [exchange, sell, buy] = settled;
     const failed = Object.keys(endpoints).filter((_, i) => settled[i].status !== 'fulfilled');
 
     if (exchange.status === 'fulfilled') {
         items = exchange.value.map(entry => ({
             symbol: entry.symbol,
-            name: entry.buy.name,
+            name: names[entry.buy.item] ?? entry.buy.name,
+            exchangeName: entry.buy.name,
             id: entry.buy.item,
         }));
     }
@@ -166,18 +176,18 @@ async function Startup() {
     }
 
     try {
-        await displayInitial();
+        if (load === latestLoad) await displayInitial();
     } finally {
         markItemsReady();
     }
 }
 
-// #GE/<symbol> opens that item's offers; a name works too, as typed into the
-// search box.
+// #GE/<symbol> opens that item's offers; its name in the game or on the
+// exchange works too.
 onRoute('GE', async value => {
     await itemsReady;
     const item = items.find(i => i.symbol === value)
-        ?? items.find(i => normalize(i.name) === normalize(value));
+        ?? items.find(i => [i.name, i.exchangeName].some(name => normalize(name) === normalize(value)));
     if (item) selectItem(item);
 });
 
@@ -201,16 +211,9 @@ function searchItems(query) {
     const normalizedQuery = normalize(query);
     const useFuzzy = document.getElementById('fuzzySearchToggle').checked;
 
-    const results = items.filter(item => {
-        const normalizedSymbol = normalize(item.symbol);
-        const normalizedName = normalize(item.name);
-
-        if (useFuzzy) {
-            return fuzzyMatch(normalizedQuery, normalizedSymbol) || fuzzyMatch(normalizedQuery, normalizedName);
-        } else {
-            return exactMatch(normalizedQuery, normalizedSymbol) || exactMatch(normalizedQuery, normalizedName);
-        }
-    });
+    const matches = useFuzzy ? fuzzyMatch : exactMatch;
+    const results = items.filter(item => [item.symbol, item.name, item.exchangeName]
+        .some(text => matches(normalizedQuery, normalize(text))));
 
     displaySearchResults(results);
 }
@@ -223,7 +226,12 @@ function displaySearchResults(results) {
         searchResults.style.display = 'block';
         results.forEach(item => {
             const div = document.createElement('div');
-            div.textContent = item.name;
+            const name = document.createElement('span');
+            name.textContent = item.name;
+            const symbol = document.createElement('span');
+            symbol.className = 'ge-result-symbol';
+            symbol.textContent = item.symbol;
+            div.append(name, symbol);
             div.addEventListener('click', () => {
                 selectItem(item);
             });
@@ -259,27 +267,53 @@ document.getElementById('searchInput').addEventListener('keydown', (e) => {
     } else if (e.key === 'Enter') {
         if (currentIndex >= 0) {
             e.preventDefault();
-            document.getElementById('searchInput').value = items[currentIndex].textContent;
             items[currentIndex].click();
         }
     }
 });
 
 
-// ----- Item picture ------------------------------------------------------
+// ----- Item pictures -----------------------------------------------------
+
+// Without the list the page works, only without pictures.
+async function loadItemImages() {
+    itemImages ??= await import('./_item-images.js').catch(() => null);
+}
 
 // The address of an item's picture, null for an item without one. Items from
 // the "broken" group of building blocks look like the whole block.
-async function itemImageUrl(item) {
-    const { version, avif, webp } = await import('./_item-images.js');
+function itemImageUrl(item) {
+    if (!itemImages) return null;
+    const { version, avif, webp } = itemImages;
     const name = item.id?.replace(/^minescape\./, '').replace(/_broken$/, '').replaceAll('.', '/');
     const type = avif.includes(name) ? 'avif' : webp.includes(name) ? 'webp' : null;
     return type && `/img/items/${name}.${type}?v=${version}`;
 }
 
+// Pictures this small are the item's own pixels, which stay sharp when enlarged.
+function keepPixelsSharp(image) {
+    image.classList.toggle('ge-item-pixels', image.naturalWidth <= 32);
+}
+
+// The Item cell of an offer row: the item's picture and name. Rows without a
+// picture keep its place free, so the names line up.
+function itemCell(symbol) {
+    const item = items.find(i => i.symbol === symbol);
+    const url = item && itemImageUrl(item);
+    const picture = url ? `<img src="${url}" alt="" loading="lazy" decoding="async" draggable="false">` : '';
+    return `<td class="ge-clickable-item" data-item-symbol="${symbol}">
+              <span class="ge-row-item"><span class="ge-row-picture">${picture}</span><span>${item?.name ?? symbol}</span></span>
+            </td>`;
+}
+
+// Both events only reach the table while they are captured.
+const offerRows = document.getElementById('detailsTable').querySelector('tbody');
+offerRows.addEventListener('load', e => keepPixelsSharp(e.target), true);
+// A browser that can't show the picture's format.
+offerRows.addEventListener('error', e => e.target.remove(), true);
+
 async function showItemPicture(item) {
-    const url = await itemImageUrl(item).catch(() => null);
-    if (currentItemSymbol !== item.symbol) return;
+    const url = itemImageUrl(item);
     if (!url) return hideItemPicture();
     const image = new Image();
     image.alt = item.name;
@@ -292,8 +326,7 @@ async function showItemPicture(item) {
         return;
     }
     if (currentItemSymbol !== item.symbol) return;
-    // Pictures this small are the item's own pixels, which stay sharp when enlarged.
-    image.classList.toggle('ge-item-pixels', image.naturalWidth <= 32);
+    keepPixelsSharp(image);
     const slot = document.getElementById('geItemPicture');
     slot.replaceChildren(image);
     slot.hidden = false;
@@ -365,6 +398,15 @@ function formatTotalTitle(amount, price) {
     return `Total: ${formatNumber(total)} (${total.toLocaleString()})`;
 }
 
+// A message in place of the offers.
+function showTableMessage(text, style) {
+    const table = document.getElementById('detailsTable');
+    const tbody = table.querySelector('tbody');
+    tbody.innerHTML = `<tr><td colspan="6" class="text-center ${style}"></td></tr>`;
+    tbody.querySelector('td').textContent = text;
+    table.style.display = 'table';
+}
+
 async function displayInitial() {
     document.getElementById('candlesChart').style.display = 'none';
     document.getElementById('volumeChart').style.display = 'none';
@@ -383,8 +425,6 @@ async function displayInitial() {
         row.dataset.symbol = entry.symbol;
         row.dataset.price = entry.price;
         const typeIcon = entry.type === 'buy' ? buyIcon : sellIcon;
-        const item = items.find(i => i.symbol === entry.symbol);
-        const itemName = item ? item.name : entry.symbol;
         const totalTitle = formatTotalTitle(entry.amount, entry.price);
         // data-item-symbol / data-user-id on the cells are the hooks for the
         // delegated click listener below (drill into per-item view / user view).
@@ -393,7 +433,7 @@ async function displayInitial() {
                 ${typeIcon}
                 <span>${entry.type.charAt(0).toUpperCase() + entry.type.slice(1)}</span>
             </td>
-          <td class="ge-clickable-item" data-item-symbol="${entry.symbol}">${itemName}</td>
+          ${itemCell(entry.symbol)}
           <td title="${totalTitle}">${formatNumber(entry.amount)}</td>
           <td title="${totalTitle}">${formatNumber(entry.price)}</td>
           <td class="ge-clickable-user" data-user-id="${entry.user}">${username}</td>
@@ -611,21 +651,15 @@ async function displayUserOffers(userId, userName) {
     document.getElementById('viewLatestOffers').style.display = '';
     document.getElementById('refreshUserOffers').style.display = '';
 
-    const table = document.getElementById('detailsTable');
-    const tbody = table.querySelector('tbody');
-    const showMessage = (text, style) => {
-        tbody.innerHTML = `<tr><td colspan="6" class="text-center ${style}"></td></tr>`;
-        tbody.querySelector('td').textContent = text;
-    };
-    showMessage(`Looking for ${userName}'s offers…`, 'text-muted');
-    table.style.display = 'table';
+    const tbody = document.getElementById('detailsTable').querySelector('tbody');
+    showTableMessage(`Looking for ${userName}'s offers…`, 'text-muted');
 
     let offers;
     try {
         offers = await getAllOffers();
     } catch (error) {
         console.warn('GE: loading all offers failed:', error);
-        if (shownPlayer === player) showMessage("Couldn't load the offers, the exchange isn't answering. Use Refresh to try again.", 'text-warning');
+        if (shownPlayer === player) showTableMessage("Couldn't load the offers, the exchange isn't answering. Use Refresh to try again.", 'text-warning');
         return;
     }
     // Another view was opened meanwhile.
@@ -633,7 +667,7 @@ async function displayUserOffers(userId, userName) {
 
     const userOffers = offers.filter(offer => offer.user === userId).sort((a, b) => b.timestamp - a.timestamp);
     tbody.innerHTML = '';
-    if (!userOffers.length) showMessage(`No active offers found for ${userName}.`, 'text-muted');
+    if (!userOffers.length) showTableMessage(`No active offers found for ${userName}.`, 'text-muted');
 
     for (const entry of userOffers) {
         const row = document.createElement('tr');
@@ -641,14 +675,13 @@ async function displayUserOffers(userId, userName) {
         row.dataset.symbol = entry.symbol;
         row.dataset.price = entry.price;
         const typeIcon = entry.type === 'buy' ? buyIcon : sellIcon;
-        const itemName = items.find(i => i.symbol === entry.symbol)?.name ?? entry.symbol;
         const totalTitle = formatTotalTitle(entry.amount, entry.price);
         row.innerHTML = `
           <td>
                 ${typeIcon}
                 <span>${entry.type.charAt(0).toUpperCase() + entry.type.slice(1)}</span>
             </td>
-          <td class="ge-clickable-item" data-item-symbol="${entry.symbol}">${itemName}</td>
+          ${itemCell(entry.symbol)}
           <td title="${totalTitle}">${formatNumber(entry.amount)}</td>
           <td title="${totalTitle}">${formatNumber(entry.price)}</td>
           <td data-timestamp="${entry.timestamp}">${new Date(entry.timestamp).toLocaleString()}</td>

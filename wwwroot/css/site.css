@@ -54,6 +54,28 @@
     image-rendering: pixelated;
 }
 
+/* The picture and name in an offer row. 32 px shows the game's pixels at whole
+   multiples; the negative margin keeps the row as low as its text. */
+.ge-row-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ge-row-picture {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    margin-block: -8px;
+}
+
+.ge-row-picture img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
 /* Base styling for all result containers */
 .search-results div {
     padding: 10px 14px;
@@ -80,6 +102,18 @@
     z-index: 1000;
     top: 100%;
     width: 100%;
+}
+
+/* A found item: its in-game name and the exchange's symbol beside it, below it
+   where both don't fit. */
+#searchResults div {
+    flex-wrap: wrap;
+    column-gap: .75rem;
+}
+
+.ge-result-symbol {
+    font-size: 12px;
+    opacity: .65;
 }
 
 /* The Puzzle Box solution, step by step (puzzle.js): text, picture, slider and
