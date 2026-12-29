@@ -296,8 +296,14 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
         var exchange = JsonSerializer.Serialize(new[] { new { symbol = "MS_TEST_ITEM", buy = new { name = "Test Item" } } });
         await ctx.RouteAsync(new System.Text.RegularExpressions.Regex(@"/exchange/$"), route =>
             route.FulfillAsync(new() { ContentType = "application/json", Body = exchange }));
-        await ctx.RouteAsync(new System.Text.RegularExpressions.Regex(@"/exchange/symbol/MS_TEST_ITEM$"), route =>
-            route.FulfillAsync(new() { ContentType = "application/json", Body = JsonSerializer.Serialize(offers) }));
+        // The first page has every offer, the ones after it are empty.
+        var sides = JsonSerializer.SerializeToElement(offers);
+        await ctx.RouteAsync(new System.Text.RegularExpressions.Regex(@"/exchange/orders/[^/]*MS_TEST_ITEM[^/]*/(buy|sell)\?"), route =>
+        {
+            var url = new Uri(route.Request.Url);
+            var side = sides.GetProperty(url.AbsolutePath.Split('/').Last());
+            return route.FulfillAsync(new() { ContentType = "application/json", Body = url.Query.Contains("page=1&") ? side.GetRawText() : "[]" });
+        });
         await ctx.RouteAsync(new System.Text.RegularExpressions.Regex(@"/exchange/symbol/MS_TEST_ITEM/candles"), route =>
             route.FulfillAsync(new() { ContentType = "application/json", Body = JsonSerializer.Serialize(candles) }));
         await ctx.RouteAsync(new System.Text.RegularExpressions.Regex(@"/users/(\w+)$"), route =>
@@ -395,7 +401,7 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
     }
 
     private static object Offer(string type, int amount, long price, string user) =>
-        new { type, amount, price, user, timestamp = 1_790_000_000_000 };
+        new { id = $"{type}-{user}-{price}", type, amount, price, user, timestamp = 1_790_000_000_000 };
 
     [Fact]
     public async Task GE_ItemView_CollapsesOffersFarFromTheLastTrade()

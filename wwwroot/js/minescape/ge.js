@@ -36,7 +36,7 @@ const hiddenUsers = new Set();
 // Whether the per-item view shows the offers far from the market price. Each
 // item opens with them collapsed.
 let unusualShown = false;
-// Symbol of the item the per-item view shows.
+// Symbol of the item the per-item view shows, null in the other views.
 let currentItemSymbol = null;
 // Resolves once Startup has the item list and has drawn the latest offers, so a
 // link to an item isn't drawn over by the latest-offers table.
@@ -69,10 +69,12 @@ let showingInitial = true;
 onFirstShow('GE', Startup);
 
 async function ViewInitialOffers() {
+    shownPlayer = null;
+    currentItemSymbol = null;
     try {
         document.getElementById('detailsTableItem').style.display = ''
         document.getElementById('detailsTableUser').style.display = ''
-        document.getElementById('refreshUserOffersCache').style.display = 'none'
+        document.getElementById('refreshUserOffers').style.display = 'none'
         showingInitial = true
         const settings = GetSettings()
         const pages = Array.from({ length: settings.pageRange }, (_, i) => settings.page + i)
@@ -108,6 +110,14 @@ async function ViewInitialOffers() {
 }
 
 async function Startup() {
+    // Frees the browser's storage: it can hold over a thousand of these item
+    // copies, and nothing reads them.
+    try {
+        for (const key of Object.keys(localStorage)) {
+            if (key.startsWith('geItemOffers:')) localStorage.removeItem(key);
+        }
+    } catch { /* storage blocked */ }
+
     const endpoints = {
         exchange: 'https://api.gameslabs.net/1.0.0/exchange/',
         sell:     'https://api.gameslabs.net/1.0.0/exchange/orders/MS.*/sell',
@@ -258,25 +268,19 @@ async function selectItem(item) {
     document.getElementById('searchInput').value = item.name;
     document.getElementById('searchResults').style.display = 'none';
     currentItemSymbol = item.symbol;
+    shownPlayer = null;
     setRoute('GE', item.symbol);
 
     try {
-        // Reuse the user-offers cache for the symbol details endpoint — it's the
-        // exact same URL/response shape, so a recent user-offers scan already
-        // has this data and we can skip the network round-trip. The candles
-        // endpoint is per-item-history and not part of that cache; always fetch.
-        const cachedDetails = getCachedItemOffers(item.symbol);
-        const detailsPromise = cachedDetails
-            ? Promise.resolve(cachedDetails)
-            : fetch(`https://api.gameslabs.net/1.0.0/exchange/symbol/${item.symbol}`)
-                .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
-                .then(d => { setCachedItemOffers(item.symbol, d); return d; });
+        const detailsPromise = fetchItemOffers(item.symbol);
 
         const candlesPromise = fetch(
             `https://api.gameslabs.net/1.0.0/exchange/symbol/${item.symbol}/candles?timeFrame=day`
         ).then(r => r.json());
 
         const [detailsData, candlesData] = await Promise.all([detailsPromise, candlesPromise]);
+        // Another view was opened meanwhile.
+        if (currentItemSymbol !== item.symbol) return;
 
         await displayDetails(detailsData, candlesData);
         displayCandlestickChart(candlesData, item.name);
@@ -422,7 +426,7 @@ async function displayDetails(data, candles) {
     document.getElementById('detailsTableItem').style.display = 'none'
     // Restore User column in case we came from the user-offers view, which hides it.
     document.getElementById('detailsTableUser').style.display = ''
-    document.getElementById('refreshUserOffersCache').style.display = 'none'
+    document.getElementById('refreshUserOffers').style.display = 'none'
     document.getElementById('geLatestFilter').style.display = 'none'
     document.getElementById('geNavigation').classList.remove("d-flex")
     document.getElementById('geNavigation').classList.add("d-none")
@@ -482,225 +486,78 @@ async function displayDetails(data, candles) {
     applyUserFilter();
 }
 
-// ----- Per-item offer cache + rate-limit-aware fetch --------------------
+// ----- All offers on the exchange ----------------------------------------
 
-// Twelve-hour LRU-ish cache of `/exchange/symbol/{s}` responses, keyed by
-// symbol. Backed by localStorage so the cache survives reloads (the user
-// view fans out one request per item, which is heavy without caching).
-// Entries are JSON: { data, expiresAt }.
-const ITEM_OFFER_TTL_MS = 12 * 60 * 60 * 1000;
-const ITEM_OFFER_CACHE_PREFIX = 'geItemOffers:';
-
-function getCachedItemOffers(symbol) {
-    try {
-        const raw = localStorage.getItem(ITEM_OFFER_CACHE_PREFIX + symbol);
-        if (!raw) return null;
-        const entry = JSON.parse(raw);
-        if (!entry || typeof entry.expiresAt !== 'number' || Date.now() > entry.expiresAt) {
-            localStorage.removeItem(ITEM_OFFER_CACHE_PREFIX + symbol);
-            return null;
-        }
-        return entry.data;
-    } catch { return null; }
-}
-
-function setCachedItemOffers(symbol, data) {
-    try {
-        localStorage.setItem(
-            ITEM_OFFER_CACHE_PREFIX + symbol,
-            JSON.stringify({ data, expiresAt: Date.now() + ITEM_OFFER_TTL_MS })
-        );
-    } catch (e) {
-        // Quota or disabled storage — silently degrade to no caching.
-        console.warn('GE cache write failed:', e);
-    }
-}
-
-function clearItemOffersCache() {
-    const keys = [];
-    for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k && k.startsWith(ITEM_OFFER_CACHE_PREFIX)) keys.push(k);
-    }
-    keys.forEach(k => localStorage.removeItem(k));
-}
+const OFFERS_PER_PAGE = 100; // the most the API gives
+const OFFERS_KEPT_MS = 2 * 60 * 1000;
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-// ----- Global rate-limit pause + probe -----------------------------------
-//
-// When ANY scanner-worker gets 429/503:
-//   1. Sets `pausePromise` — the gate every worker awaits before its next fetch.
-//   2. Aborts every currently-in-flight scanner request via AbortController, so
-//      the other workers stop banging on the rate-limited API immediately
-//      (they don't even wait for their own 429 to come back).
-//   3. Runs a single-threaded probe loop on the triggering URL until the API
-//      returns something other than 429/503.
-//   4. Clears the gate. Aborted workers loop back and retry their items.
-// Items only give up if they hit MAX_PAUSE_CYCLES rounds of "the probe finished
-// but my retry still got 429" — meaning the API never gave a usable window.
-let pausePromise = null;
-const PROBE_DEADLINE_MS = 5 * 60 * 1000;
-
-// Every scanner fetch registers its AbortController here so a pause-trigger
-// can cancel all of them at once. The probe inside pauseAndProbe uses raw
-// fetch (not fetchAbortable) and therefore CAN'T cancel itself.
-const inFlightControllers = new Set();
-
-async function fetchAbortable(url) {
-    const controller = new AbortController();
-    inFlightControllers.add(controller);
-    try {
-        return await fetch(url, { signal: controller.signal });
-    } finally {
-        inFlightControllers.delete(controller);
-    }
-}
-
-function abortAllInFlight() {
-    for (const c of inFlightControllers) {
-        try { c.abort(); } catch { /* already aborted */ }
-    }
-}
-
-async function waitForUnpaused() {
-    while (pausePromise) await pausePromise;
-}
-
-// Returns true if the API recovered (or another worker already finished the
-// probe), false if our own probe hit the deadline without recovering.
-async function pauseAndProbe(probeUrl, initialWaitMs, onPauseChange) {
-    if (pausePromise) {
-        // Piggy-back on the ongoing probe instead of starting a new one.
-        await pausePromise;
-        return true;
-    }
-
-    let resolvePause;
-    pausePromise = new Promise(r => { resolvePause = r; });
-    onPauseChange?.(true);
-
-    // Cancel everyone else's in-flight scanner requests so the API gets the
-    // probe ONLY for the duration of recovery. Order matters: pausePromise must
-    // be set BEFORE we abort, so aborted workers see the gate when they loop.
-    abortAllInFlight();
-
-    const deadline = Date.now() + PROBE_DEADLINE_MS;
-    let recovered = false;
-
-    try {
-        // Initial wait honors whatever the server told us via Retry-After.
-        await sleep(initialWaitMs);
-
-        let attempt = 0;
-        while (Date.now() < deadline) {
-            try {
-                const r = await fetch(probeUrl);
-                if (r.status !== 429 && r.status !== 503) {
-                    // Drain the body so the connection closes cleanly. We
-                    // discard the value — workers will refetch through the
-                    // normal cache path.
-                    if (r.ok) await r.text().catch(() => {});
-                    recovered = true;
-                    return true;
-                }
-                const ra = parseInt(r.headers.get('Retry-After') || '', 10);
-                const wait = Number.isFinite(ra) && ra > 0
-                    ? ra * 1000
-                    : Math.min((2 ** Math.min(attempt, 5)) * 1000, 30_000);
-                attempt++;
-                await sleep(wait);
-            } catch {
-                // Network blip during probe — keep trying within the deadline.
-                await sleep(Math.min((2 ** Math.min(attempt, 5)) * 1000, 30_000));
-                attempt++;
-            }
-        }
-        return false;
-    } finally {
-        pausePromise = null;
-        resolvePause();
-        onPauseChange?.(false);
-    }
-}
-
-// Fetch a single symbol's offers. Three failure modes, each retried differently:
-//   * Aborted by the pause system → loop back, wait for the probe, retry. No
-//     count against either budget (the cancel wasn't our fault).
-//   * Network error → exponential backoff, up to maxRetries.
-//   * 429/503 → trigger (or piggy-back on) the global pause. Counts toward
-//     MAX_PAUSE_CYCLES; we give up after 3 rounds of recovered-then-still-429.
-async function fetchItemOffersWithBackoff(symbol, maxRetries = 2, onPauseChange = null) {
-    const MAX_PAUSE_CYCLES = 3;
-    let networkAttempts = 0;
-    let pauseCycles = 0;
-
-    while (true) {
-        await waitForUnpaused();
-
-        let res;
+// Tries again after 1, 2 and 4 seconds. A page can't tell the API's rate limit
+// from a network error: both can arrive as a failed fetch.
+async function fetchPatiently(url) {
+    for (let wait = 1000; ; wait *= 2) {
         try {
-            res = await fetchAbortable(`https://api.gameslabs.net/1.0.0/exchange/symbol/${symbol}`);
-        } catch (err) {
-            // AbortError = killed by the pause system; loop back and retry.
-            if (err && err.name === 'AbortError') continue;
-            if (networkAttempts >= maxRetries) throw err;
-            networkAttempts++;
-            await sleep((2 ** networkAttempts) * 500);
-            continue;
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+            return await res.json();
+        } catch (error) {
+            if (wait > 4000) throw error;
+            await sleep(wait);
         }
-
-        if (res.status === 429 || res.status === 503) {
-            if (pauseCycles >= MAX_PAUSE_CYCLES) {
-                throw new Error(`Rate-limited (${pauseCycles} pause cycles)`);
-            }
-            pauseCycles++;
-            const ra = parseInt(res.headers.get('Retry-After') || '', 10);
-            const initialWait = Number.isFinite(ra) && ra > 0 ? ra * 1000 : 2000;
-            await pauseAndProbe(
-                `https://api.gameslabs.net/1.0.0/exchange/symbol/${symbol}`,
-                initialWait,
-                onPauseChange,
-            );
-            continue;
-        }
-
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
     }
 }
 
-// Run an array of () => Promise tasks with a concurrency cap. Returns settled
-// results in input order, same shape as Promise.allSettled.
-async function runWithConcurrency(tasks, concurrency) {
-    const results = new Array(tasks.length);
-    let next = 0;
-    async function worker() {
-        while (true) {
-            const i = next++;
-            if (i >= tasks.length) return;
-            try {
-                results[i] = { status: 'fulfilled', value: await tasks[i]() };
-            } catch (reason) {
-                results[i] = { status: 'rejected', reason };
-            }
+// All buy or sell offers of the items whose symbol matches the pattern. Goes on
+// until a page brings nothing new: an empty one after the last offer. The size
+// of the pages is up to the API, so a short one doesn't mean the end.
+async function fetchOffers(symbolPattern, type, pagesAtOnce) {
+    const offers = new Map(); // by id: an offer placed meanwhile moves the others down, so one can come twice
+    const url = `https://api.gameslabs.net/1.0.0/exchange/orders/${encodeURIComponent(symbolPattern)}/${type}`;
+    for (let first = 1; ; first += pagesAtOnce) {
+        const pages = await Promise.all(Array.from({ length: pagesAtOnce }, (_, i) =>
+            fetchPatiently(`${url}?page=${first + i}&pageSize=${OFFERS_PER_PAGE}`)));
+        for (const page of pages) {
+            if (page.every(offer => offers.has(offer.id))) return [...offers.values()];
+            for (const offer of page) offers.set(offer.id, offer);
         }
     }
-    await Promise.all(Array.from({ length: concurrency }, worker));
-    return results;
 }
 
-// Remember the last user we scanned so the Refresh button can re-run for them.
-let lastUserOffersTarget = null;
+// One item's offers, the best price first. /exchange/symbol/<symbol> gives them
+// too, but no more than 27 a side.
+async function fetchItemOffers(symbol) {
+    const pattern = `^${symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`;
+    const [buy, sell] = await Promise.all([fetchOffers(pattern, 'buy', 2), fetchOffers(pattern, 'sell', 2)]);
+    const olderFirst = (a, b) => a.timestamp - b.timestamp;
+    return {
+        buy: buy.sort((a, b) => b.price - a.price || olderFirst(a, b)),
+        sell: sell.sort((a, b) => a.price - b.price || olderFirst(a, b)),
+    };
+}
+
+// Every offer on the exchange, about 50 requests. Kept for a short while, so
+// looking at several players in a row loads them once.
+let allOffers = null;
+let allOffersLoadedAt = 0;
+
+async function getAllOffers() {
+    if (allOffers && Date.now() - allOffersLoadedAt < OFFERS_KEPT_MS) return allOffers;
+    allOffers = (await Promise.all([fetchOffers('MS.*', 'buy', 3), fetchOffers('MS.*', 'sell', 3)])).flat();
+    allOffersLoadedAt = Date.now();
+    return allOffers;
+}
 
 // ----- User-offers view --------------------------------------------------
 
-// Scan every item's buy+sell history for offers from a single user. There's no
-// API endpoint for "all offers by user X", so we issue one /symbol/{s} request
-// per known item. Requests are concurrency-limited (5 in flight) with retry on
-// 429/503, and successful responses cache for 12 hours in localStorage. The
-// Refresh button clears the cache and re-runs this function.
+// The player whose offers are shown, null in the other views.
+let shownPlayer = null;
+
+// Shows a player's offers. The API can't filter offers by player, so this picks
+// them out of all of them.
 async function displayUserOffers(userId, userName) {
+    const player = shownPlayer = { userId, userName };
+    currentItemSymbol = null;
     showingInitial = false;
     setRoute('GE', null);
     document.getElementById('candlesChart').style.display = 'none';
@@ -711,110 +568,31 @@ async function displayUserOffers(userId, userName) {
     document.getElementById('geNavigation').classList.remove('d-flex');
     document.getElementById('geNavigation').classList.add('d-none');
     document.getElementById('viewLatestOffers').style.display = '';
-    document.getElementById('refreshUserOffersCache').style.display = '';
-
-    lastUserOffersTarget = { userId, userName };
+    document.getElementById('refreshUserOffers').style.display = '';
 
     const table = document.getElementById('detailsTable');
     const tbody = table.querySelector('tbody');
-
-    if (!items.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">No item list loaded — try View Latest Offers first.</td></tr>';
-        table.style.display = 'table';
-        return;
-    }
-
-    // Progress row. Single row that updates in place — innerHTML rewrites are
-    // fine at this scale (one tick per item completion, ~hundreds of items).
-    const total = items.length;
-    let completed = 0;
-    let cacheHits = 0;
-    let rateLimitedFailures = 0;
-    let pauseCount = 0;
-    let isPaused = false;
-    const renderProgress = () => {
-        const cacheNote = cacheHits > 0 ? ` (${cacheHits} cached)` : '';
-        const statusNote = isPaused
-            ? ` — <span class="text-warning">API rate-limited, probing for recovery...</span>`
-            : '';
-        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">
-            Scanning <span id="ge-user-scan-progress"></span> / ${total} items for <strong></strong>${cacheNote}${statusNote}
-        </td></tr>`;
-        tbody.querySelector('strong').textContent = userName;
-        tbody.querySelector('#ge-user-scan-progress').textContent = completed;
+    const showMessage = (text, style) => {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center ${style}"></td></tr>`;
+        tbody.querySelector('td').textContent = text;
     };
-    renderProgress();
+    showMessage(`Looking for ${userName}'s offers…`, 'text-muted');
     table.style.display = 'table';
 
-    // Single shared callback — the global pause flips at most one worker at a
-    // time, so counting toggles is safe even without locking.
-    const onPauseChange = (paused) => {
-        isPaused = paused;
-        if (paused) pauseCount++;
-        renderProgress();
-    };
-
-    // One task per item. Cache hits resolve synchronously-fast; cache misses
-    // go through the rate-limit-aware fetch that pauses ALL workers on 429.
-    const tasks = items.map(item => async () => {
-        const cached = getCachedItemOffers(item.symbol);
-        if (cached) {
-            cacheHits++;
-            completed++;
-            renderProgress();
-            return { item, data: cached };
-        }
-        try {
-            const data = await fetchItemOffersWithBackoff(item.symbol, 2, onPauseChange);
-            setCachedItemOffers(item.symbol, data);
-            return { item, data };
-        } catch (e) {
-            if (/Rate-limited/.test(String(e?.message))) rateLimitedFailures++;
-            throw e;
-        } finally {
-            completed++;
-            renderProgress();
-        }
-    });
-
-    const responses = await runWithConcurrency(tasks, 5);
-
-    const userOffers = [];
-    let failedCount = 0;
-    for (const res of responses) {
-        if (res.status !== 'fulfilled') { failedCount++; continue; }
-        const { item, data } = res.value;
-        const all = [...(data.buy || []), ...(data.sell || [])];
-        for (const offer of all) {
-            if (offer.user !== userId) continue;
-            userOffers.push({ ...offer, symbol: item.symbol, itemName: item.name });
-        }
-    }
-    userOffers.sort((a, b) => b.timestamp - a.timestamp);
-
-    tbody.innerHTML = '';
-
-    if (failedCount > 0) {
-        const note = document.createElement('tr');
-        note.innerHTML = `<td colspan="6" class="text-center text-warning small"></td>`;
-        const reason = rateLimitedFailures >= failedCount / 2
-            ? `the API stayed rate-limited through ${pauseCount} recovery probes — Refresh to retry`
-            : `network errors prevented some lookups`;
-        note.querySelector('td').textContent =
-            `${failedCount} of ${items.length} item lookups failed (${reason}). Results below may be incomplete.`;
-        tbody.appendChild(note);
-    }
-
-    if (!userOffers.length) {
-        const empty = document.createElement('tr');
-        empty.innerHTML = `<td colspan="6" class="text-center text-muted"></td>`;
-        empty.querySelector('td').textContent = `No active offers found for ${userName}.`;
-        tbody.appendChild(empty);
-        // Still rebuild the dropdown so the badge state stays consistent.
-        rebuildUserFilterDropdown([userName]);
-        applyUserFilter();
+    let offers;
+    try {
+        offers = await getAllOffers();
+    } catch (error) {
+        console.warn('GE: loading all offers failed:', error);
+        if (shownPlayer === player) showMessage("Couldn't load the offers, the exchange isn't answering. Use Refresh to try again.", 'text-warning');
         return;
     }
+    // Another view was opened meanwhile.
+    if (shownPlayer !== player) return;
+
+    const userOffers = offers.filter(offer => offer.user === userId).sort((a, b) => b.timestamp - a.timestamp);
+    tbody.innerHTML = '';
+    if (!userOffers.length) showMessage(`No active offers found for ${userName}.`, 'text-muted');
 
     for (const entry of userOffers) {
         const row = document.createElement('tr');
@@ -822,13 +600,14 @@ async function displayUserOffers(userId, userName) {
         row.dataset.symbol = entry.symbol;
         row.dataset.price = entry.price;
         const typeIcon = entry.type === 'buy' ? buyIcon : sellIcon;
+        const itemName = items.find(i => i.symbol === entry.symbol)?.name ?? entry.symbol;
         const totalTitle = formatTotalTitle(entry.amount, entry.price);
         row.innerHTML = `
           <td>
                 ${typeIcon}
                 <span>${entry.type.charAt(0).toUpperCase() + entry.type.slice(1)}</span>
             </td>
-          <td class="ge-clickable-item" data-item-symbol="${entry.symbol}">${entry.itemName}</td>
+          <td class="ge-clickable-item" data-item-symbol="${entry.symbol}">${itemName}</td>
           <td title="${totalTitle}">${formatNumber(entry.amount)}</td>
           <td title="${totalTitle}">${formatNumber(entry.price)}</td>
           <td data-timestamp="${entry.timestamp}">${new Date(entry.timestamp).toLocaleString()}</td>
@@ -1183,10 +962,10 @@ document.getElementById('viewLatestOffers').addEventListener("click", function (
     ViewInitialOffers();
 });
 
-document.getElementById('refreshUserOffersCache').addEventListener('click', function () {
-    if (!lastUserOffersTarget) return;
-    clearItemOffersCache();
-    displayUserOffers(lastUserOffersTarget.userId, lastUserOffersTarget.userName);
+document.getElementById('refreshUserOffers').addEventListener('click', function () {
+    if (!shownPlayer) return;
+    allOffers = null;
+    displayUserOffers(shownPlayer.userId, shownPlayer.userName);
 });
 
 // Debounce the typeahead so fuzzyMatch over the full item list runs at most

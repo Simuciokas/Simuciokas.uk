@@ -63,7 +63,7 @@ Required DOM in `Index.cshtml`: an input/results pair with the IDs above, plus a
 
 ## GE views
 
-`ge.js` switches `#detailsTable` between three modes by toggling `display` on the column TH ids `detailsTableItem` (the Item column) and `detailsTableUser` (the User column) plus showing/hiding the `geLatestFilter`, `geNavigation`, `viewLatestOffers`, and `refreshUserOffersCache` buttons:
+`ge.js` switches `#detailsTable` between three modes by toggling `display` on the column TH ids `detailsTableItem` (the Item column) and `detailsTableUser` (the User column) plus showing/hiding the `geLatestFilter`, `geNavigation`, `viewLatestOffers`, and `refreshUserOffers` buttons:
 
 | View         | Trigger                       | Item col | User col | Toolbar buttons visible       |
 |--------------|-------------------------------|----------|----------|-------------------------------|
@@ -77,6 +77,10 @@ Per-item rows omit the Item TD; user-offers rows omit the User TD. The sort logi
 
 Absurd offers (1 gp buys on a 20M item, sells at 9.2 quintillion) are listed, not filtered: `findUnusualOffers` puts offers `UNUSUAL_FACTOR` (20) times off the market price into a collapsed row (`tr.ge-unusual-toggle`, rows below it `tr.ge-unusual`). The market price is the last real trade on the item's daily chart (`volume > 0`; the API returns a `close: -1` placeholder for untraded items). Without one, buys are compared with the cheapest sell and every sell stays visible, as the only sign of the price (the user's call, 2026-12-27). The cost: on the few untraded items where the sell is the absurd side (Garlic: buy 26, sell 1M), the realistic buy collapses. `applyUserFilter` hides collapsed rows unless `unusualShown`, and header sorting keeps the group under its row. Only the per-item view has an item's whole order book, so the latest and user-offers views don't collapse anything.
 
+### Item offers (per-item view)
+
+`fetchItemOffers` pages through `/exchange/orders/^<symbol>$/<buy|sell>` with the symbol escaped, because symbols hold brackets (`MS_BLACK_SHIELD_(H)`). `/exchange/symbol/<symbol>` returns only the 27 best-priced offers a side; checked over all 1,815 items on 2026-12-29, that left out 103 sell offers of 7 items (Iron Sword has 76). `orders` had every offer the per-item answers had, back to August 2019. It returns the newest first, so `fetchItemOffers` sorts by the best price.
+
 ### Click affordances on cells
 
 - **Item cell** (`.ge-clickable-item` + `data-item-symbol`): clicking populates the search input with the item name and runs `selectItem` (same as picking from search results). One delegated `click` on `tbody` handles all rows.
@@ -85,13 +89,11 @@ Absurd offers (1 gp buys on a 20M item, sells at 9.2 quintillion) are listed, no
 
 Both clickable classes live in `wwwroot/css/site.css`, NOT in `Pages/Minescape/Index.cshtml.css`. Razor's CSS isolation appends a scope attribute to rules in the isolated file; JS-built rows don't carry that attribute, so isolated `cursor: pointer` wouldn't apply.
 
-### User-offers scan (per-item cache + rate-limit pause)
+### User-offers view
 
-The user-offers view fans out one `GET /exchange/symbol/{symbol}` request per known item, since there's no upstream "all offers by user" endpoint. Several pieces keep this tolerable:
+The API can't filter offers by player (or look players up by name). It does page through all offers of all items: `/exchange/orders/MS.*/<buy|sell>?page=N&pageSize=100` (100 is its maximum, 10 the default). That is about 50 requests for some 4,300 offers (2026-12-29), so `getAllOffers` loads them all and `displayUserOffers` picks out the player's. Asking for each of the 1,800 items instead (`/exchange/symbol/<symbol>`) runs into the API's rate limit, and misses offers of the few items that aren't in the item list.
 
-- **12-hour localStorage cache.** Each successful response is stored at `localStorage["geItemOffers:" + symbol]` as `{ data, expiresAt }`. `getCachedItemOffers` / `setCachedItemOffers` / `clearItemOffersCache` are the API. `selectItem` (per-item drill-down) also reads from this cache, so any item visited via either path warms the other.
-- **Concurrency cap of 5** via `runWithConcurrency(tasks, 5)`.
-- **Global pause + single-thread probe** on 429/503. `pausePromise` gates every worker; the first 429 triggers `pauseAndProbe(url, retryAfterMs, onChange)`, which sets the gate, aborts every in-flight request via `inFlightControllers` + `AbortController`, then probes the triggering URL alone until it returns anything other than 429/503. Other workers catch `AbortError`, loop back, wait on the gate, retry their own items. Items give up after 3 pause cycles (`MAX_PAUSE_CYCLES`); probe has a 5-minute hard deadline.
-- **"Refresh" button** (`#refreshUserOffersCache`, visible only in user-offers view) clears the cache and re-runs `displayUserOffers` for the last-viewed user (`lastUserOffersTarget`).
-
-The probe inside `pauseAndProbe` uses raw `fetch` (not `fetchAbortable`) so the trigger worker can't cancel itself. `selectItem` likewise uses raw `fetch` so background scans can't kill a user-initiated drill-down.
+- `fetchPatiently` retries a failed page three times. If one still fails, the view says so instead of showing part of the offers.
+- `fetchOffers` stops at a page without new offers, not at a short one: `pageSize` is undocumented, and if the API lowered its maximum, every page would be short.
+- The offers stay in memory for two minutes, so opening several players in a row loads them once. **Refresh** (`#refreshUserOffers`) loads them again.
+- `shownPlayer` is the player on show, null in the other views. A load that ends after another view was opened draws nothing.
