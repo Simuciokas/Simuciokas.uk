@@ -2155,6 +2155,139 @@ var markersDB = {
                 "z": 883,
                 "text": "Fallen Star east of Feldip Hunter Area, Feldip Hills",
                 "hovertext": "Fallen Star east of Feldip Hunter Area, Feldip Hills"
+            },
+            {
+                "x": -502,
+                "y": 64,
+                "z": 1123,
+                "text": "Fallen Star at Desert Quarry, Kharidian Desert",
+                "hovertext": "Fallen Star at Desert Quarry, Kharidian Desert"
+            },
+            {
+                "x": -24,
+                "y": 64,
+                "z": 1244,
+                "text": "Fallen Star west of the Agility Pyramid, Kharidian Desert",
+                "hovertext": "Fallen Star west of the Agility Pyramid, Kharidian Desert"
+            },
+            {
+                "x": 323,
+                "y": 64,
+                "z": 1194,
+                "text": "Fallen Star at Nardah, Kharidian Desert",
+                "hovertext": "Fallen Star at Nardah, Kharidian Desert"
+            },
+            {
+                "x": -491,
+                "y": 64,
+                "z": -279,
+                "text": "Fallen Star at Champions' Guild Mine, Misthalin",
+                "hovertext": "Fallen Star at Champions' Guild Mine, Misthalin"
+            },
+            {
+                "x": -706,
+                "y": 64,
+                "z": 119,
+                "text": "Fallen Star at Draynor Village, Misthalin",
+                "hovertext": "Fallen Star at Draynor Village, Misthalin"
+            },
+            {
+                "x": -298,
+                "y": 64,
+                "z": 375,
+                "text": "Fallen Star at East Lumbridge Swamp Mine, Misthalin",
+                "hovertext": "Fallen Star at East Lumbridge Swamp Mine, Misthalin"
+            },
+            {
+                "x": -1200,
+                "y": 64,
+                "z": -9,
+                "text": "Fallen Star at Crafting Guild, Asgarnia",
+                "hovertext": "Fallen Star at Crafting Guild, Asgarnia"
+            },
+            {
+                "x": -921,
+                "y": 64,
+                "z": -211,
+                "text": "Fallen Star at East Falador, Asgarnia",
+                "hovertext": "Fallen Star at East Falador, Asgarnia"
+            },
+            {
+                "x": -959,
+                "y": 64,
+                "z": -503,
+                "text": "Fallen Star north of the Dwarven Mine, Asgarnia",
+                "hovertext": "Fallen Star north of the Dwarven Mine, Asgarnia"
+            },
+            {
+                "x": -2280,
+                "y": 64,
+                "z": 579,
+                "text": "Fallen Star at Yanille, Kandarin",
+                "hovertext": "Fallen Star at Yanille, Kandarin"
+            },
+            {
+                "x": -2173,
+                "y": 64,
+                "z": 437,
+                "text": "Fallen Star at Port Khazard Mine, Kandarin",
+                "hovertext": "Fallen Star at Port Khazard Mine, Kandarin"
+            },
+            {
+                "x": -2672,
+                "y": 64,
+                "z": 1199,
+                "text": "Fallen Star north of Corsair Cove Cave, Feldip Hills",
+                "hovertext": "Fallen Star north of Corsair Cove Cave, Feldip Hills"
+            },
+            {
+                "x": -3094,
+                "y": 64,
+                "z": -1144,
+                "text": "Fallen Star at Piscatoris Mine, Piscatoris and the Gnome Stronghold",
+                "hovertext": "Fallen Star at Piscatoris Mine, Piscatoris and the Gnome Stronghold"
+            },
+            {
+                "x": -2900,
+                "y": 64,
+                "z": -1684,
+                "text": "Fallen Star between Neitiznot and Jatizso, Fremennik Lands",
+                "hovertext": "Fallen Star between Neitiznot and Jatizso, Fremennik Lands"
+            },
+            {
+                "x": -2840,
+                "y": 64,
+                "z": -1634,
+                "text": "Fallen Star at Jatizso, Fremennik Lands",
+                "hovertext": "Fallen Star at Jatizso, Fremennik Lands"
+            },
+            {
+                "x": -1987,
+                "y": 64,
+                "z": -1289,
+                "text": "Fallen Star at Rellekka Mine, Fremennik Lands",
+                "hovertext": "Fallen Star at Rellekka Mine, Fremennik Lands"
+            },
+            {
+                "x": -982,
+                "y": 64,
+                "z": -963,
+                "text": "Fallen Star north of Dark Warriors' Fortress, Wilderness",
+                "hovertext": "Fallen Star north of Dark Warriors' Fortress, Wilderness"
+            },
+            {
+                "x": -791,
+                "y": 64,
+                "z": -1492,
+                "text": "Fallen Star north of the Wilderness Volcano, Wilderness",
+                "hovertext": "Fallen Star north of the Wilderness Volcano, Wilderness"
+            },
+            {
+                "x": -850,
+                "y": 64,
+                "z": -1875,
+                "text": "Fallen Star north of the Lava Maze, Wilderness",
+                "hovertext": "Fallen Star north of the Lava Maze, Wilderness"
             }
         ],
         "name": "Fallen Stars"
