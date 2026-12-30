@@ -16,8 +16,6 @@ namespace SimuciokasUK.Helpers
         //    file at /dist/puzzle-solver.worker.js, but Bootstrap/other libs
         //    may use blob: workers internally.
         //  * frame-src 'self' — /Map?overlay=false iframes inside the solvers.
-        public const string CspReportPath = "/api/csp-report";
-
         private const string ContentSecurityPolicy =
             "default-src 'self'; " +
             "script-src 'self'; " +
@@ -33,8 +31,7 @@ namespace SimuciokasUK.Helpers
             // Auto-rewrite http:// asset URLs to https:// so a stray hardcoded
             // http resource can't trigger a mixed-content block on the live
             // site (which is HTTPS-only via Cloudflare anyway).
-            "upgrade-insecure-requests; " +
-            "report-uri " + CspReportPath;
+            "upgrade-insecure-requests";
 
         public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app)
         {
