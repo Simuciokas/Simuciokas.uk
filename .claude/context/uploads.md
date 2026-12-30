@@ -9,12 +9,12 @@ Defined in `Helpers/SuggestionEndpoints.cs`. Antiforgery is disabled on this rou
 ### Pipeline
 
 1. **Resolve client IP** from `CF-Connecting-IP` (see `server.md`).
-2. **Rate-limit check** BEFORE reading the form body — counts rows in `Suggestions` for this IP+type within the last hour. If ≥ `SuggestionLimitPerHour`, return 400 immediately. Saves the body-read cost on a rate-limited client.
+2. **Rate-limit check** BEFORE reading the form body — counts rows in `Suggestions` for this IP+type within the last hour. If ≥ `SuggestionLimitPerHour` (`MapPinLimitPerHour` for `MapPin`), return 400 immediately. Saves the body-read cost on a rate-limited client.
 3. **Validate `{type}`** against `SuggestionTypes.Allowed` (case-insensitive). 400 if not in allowlist.
 4. **ReadFormAsync** to materialize the multipart payload. The route has a `RequestSizeLimitAttribute` of `MaxTotalSizeBytes + 2 MB` headroom, so Kestrel rejects oversized requests before the body finishes streaming.
 5. **Turnstile verifier** runs (short-circuits to `true` if `Turnstile.Enabled=false` or `SecretKey` is empty).
 6. **Note length cap** — `form["Note"]` over `MaxNoteLength` (5000) → 400, before any disk I/O.
-7. **Attachment validation** against `UploadOptions`:
+7. **Attachment validation** against `UploadOptions` (`MapPin` takes no files at all → 400):
    - `MaxFilesPerRequest` — too many files → 400
    - `MaxTotalSizeBytes` — sum of file sizes → 400
    - `MaxFileSizeBytes` — per-file → 400

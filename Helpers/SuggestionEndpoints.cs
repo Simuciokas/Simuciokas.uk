@@ -43,7 +43,12 @@ namespace SimuciokasUK.Helpers
 
                 var ip = ClientIp.Resolve(http);
 
-                var suggestionLimit = configuration.GetValue("SuggestionLimitPerHour", 5);
+                // Map pins are text only and people send them in series, so they
+                // have a much higher limit than the types that can carry files.
+                var isMapPin = normalizedType == SuggestionTypes.MapPin;
+                var suggestionLimit = isMapPin
+                    ? configuration.GetValue("MapPinLimitPerHour", 500)
+                    : configuration.GetValue("SuggestionLimitPerHour", 5);
                 if (repo.GetLastHourCount(ip, normalizedType) >= suggestionLimit)
                 {
                     logger.LogWarning(
@@ -76,6 +81,9 @@ namespace SimuciokasUK.Helpers
                 var files = (form.Files ?? Enumerable.Empty<IFormFile>())
                     .Where(f => f.Length > 0)
                     .ToList();
+
+                if (isMapPin && files.Count > 0)
+                    return Results.BadRequest(new { message = "Map pins can't have files attached." });
 
                 if (files.Count > opts.MaxFilesPerRequest)
                     return Results.BadRequest(new

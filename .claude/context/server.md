@@ -48,7 +48,7 @@ The legacy JSON `/api/suggestion/{type}` route was removed — only the v2 multi
 
 ## Rate limiting / client IP
 
-Cloudflare sits in front in prod. `Helpers/ClientIp.cs` resolves IP from `CF-Connecting-IP` header → `Connection.RemoteIpAddress` → `"unknown"`. Per-type suggestion rate limit comes from `SuggestionLimitPerHour` in configuration (default 5). The check happens BEFORE `ReadFormAsync` so a rate-limited client never pays the body-read cost.
+Cloudflare sits in front in prod. `Helpers/ClientIp.cs` resolves IP from `CF-Connecting-IP` header → `Connection.RemoteIpAddress` → `"unknown"`. Per-type suggestion rate limit comes from `SuggestionLimitPerHour` in configuration (default 5), for map pins from `MapPinLimitPerHour` (default 500): they are sent in series and can't carry files, so they take no space. The check happens BEFORE `ReadFormAsync` so a rate-limited client never pays the body-read cost.
 
 ## Cloudflare Turnstile (off by default)
 
@@ -69,4 +69,4 @@ To enable: set `Turnstile.Enabled=true`, populate `SiteKey`/`SecretKey` (see `de
 - `ConnectionStrings:DefaultConnection` — SQLite path. Fallback hardcoded to `Data Source=app.db`.
 - `Upload:*` — `MaxFileSizeBytes`, `MaxTotalSizeBytes`, `MaxFilesPerRequest`, `AllowedExtensions`. See `uploads.md`.
 - `Turnstile:*` — `Enabled`, `SiteKey`, `SecretKey`.
-- `SuggestionLimitPerHour` — int, default 5.
+- `SuggestionLimitPerHour` — int, default 5. `MapPinLimitPerHour` — int, default 500.
