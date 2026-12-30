@@ -609,6 +609,192 @@ div.worldcontrol select {
     }
 }
 
+/* The search (map-search.js): its button under the zoom buttons, looking like
+   them, and the box beside it. The colours are the menu's, below. */
+.ov-search svg,
+.ov-search-open svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-width: 2.5;
+}
+
+.ov-search-open svg {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    padding: 5px;
+}
+
+.ov-search {
+    display: flex;
+    position: absolute;
+    top: 10px;
+    left: 54px;
+    z-index: 1200;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: min(320px, calc(100% - 64px));
+    max-height: min(480px, calc(100% - 20px));
+    overflow: hidden;
+    border: 1px solid var(--ov-border);
+    border-radius: 8px;
+    background: var(--ov-bg);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+.ov-search[hidden] {
+    display: none;
+}
+
+.ov-search-bar {
+    display: flex;
+    align-items: center;
+    padding-right: 6px;
+}
+
+/* 16px: an iPhone zooms the page in on a field with smaller text. */
+.ov-search input {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 4px 10px 14px;
+    border: 0;
+    outline: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 16px;
+}
+
+.ov-search ::placeholder {
+    color: var(--ov-muted);
+    opacity: 1;
+}
+
+.ov-search:focus-within {
+    border-color: var(--ov-link);
+}
+
+.ov-search-close {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--ov-muted);
+    font: inherit;
+    font-size: 22px;
+    line-height: 26px;
+    cursor: pointer;
+}
+
+.ov-search-close:hover,
+.ov-search-close:focus-visible {
+    background: var(--ov-hover);
+    color: var(--ov-fg);
+    outline: none;
+}
+
+.ov-search-results {
+    flex: 1;
+    min-height: 0;
+    margin: 0;
+    padding: 6px;
+    overflow-y: auto;
+    border-top: 1px solid var(--ov-border);
+    list-style: none;
+}
+
+.ov-search-results:empty,
+.ov-search-note:empty {
+    display: none;
+}
+
+.ov-search-results li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.ov-search-results li:hover,
+.ov-search-results [aria-selected="true"] {
+    background: var(--ov-hover);
+}
+
+.ov-search-results [aria-selected="true"] {
+    box-shadow: inset 3px 0 var(--ov-link);
+}
+
+.ov-search-icon {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    color: var(--ov-muted);
+}
+
+.ov-search-icon > * {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+}
+
+.ov-search-icon svg {
+    padding: 3px;
+    stroke-linejoin: round;
+    stroke-width: 2;
+}
+
+.ov-search-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ov-search-text > * {
+    display: block;
+}
+
+.ov-search small,
+.ov-search-note {
+    color: var(--ov-muted);
+    font-size: 12px;
+}
+
+.ov-search-note {
+    margin: 0;
+    padding: 8px 14px;
+    border-top: 1px solid var(--ov-border);
+}
+
+/* A place name that was searched for. FOUND_MS in map-search.js is as long as
+   the animation. */
+.wcLabel.ov-found {
+    z-index: 10000 !important;
+}
+
+/* The text, not the label: a label's own transform is its place on the map, and
+   scaling that moves it across the screen. */
+.wcLabel.ov-found span {
+    color: #ffd54a !important;
+    animation: ov-found 0.8s ease-in-out 3;
+}
+
+@keyframes ov-found {
+    50% { transform: scale(1.5); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wcLabel.ov-found span {
+        animation: none;
+    }
+}
+
 /* The world selector has nothing to select while there is one world. */
 .leaflet-control-layers:not(:has(label + label)) {
     display: none;
@@ -620,7 +806,7 @@ div.worldcontrol select {
 }
 
 /* Right-click menu, its dialogs and the "Copied" notice (context-menu.js), and
-   the pin pop-ups and the category sidebar.
+   the pin pop-ups, the category sidebar and the search.
    Colours follow the site's light/dark setting: context-menu.js puts it on
    <html data-bs-theme>, and the dark values are Bootstrap 5.3's, as on /Minescape. */
 .ov-menu,
@@ -628,6 +814,7 @@ div.worldcontrol select {
 .ov-toast,
 .ov-panel,
 .ov-panel-open,
+.ov-search,
 .leaflet-popup {
     --ov-bg: #fff;
     --ov-fg: #222;
@@ -650,6 +837,7 @@ div.worldcontrol select {
 [data-bs-theme="dark"] .ov-toast,
 [data-bs-theme="dark"] .ov-panel,
 [data-bs-theme="dark"] .ov-panel-open,
+[data-bs-theme="dark"] .ov-search,
 [data-bs-theme="dark"] .leaflet-popup {
     --ov-bg: #212529;
     --ov-fg: #dee2e6;

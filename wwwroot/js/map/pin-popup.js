@@ -18,12 +18,21 @@
     let shown = null;
     // Set while go() opens a pop-up: it just moved the map, so leave it there.
     let arriving = false;
+    let onTheWay = false; // go() has set off and isn't there yet
+    // A pin of a hidden category that go() went to: on the map only while its
+    // pop-up is open.
+    let guest = null;
 
     overviewer.util.ready(() => {
         for (const layers of Object.values(overviewer.collections.mapTypes)) {
             for (const layer of Object.values(layers)) fillPopups(layer.tileSetConfig.marker_groups || {});
         }
-        overviewer.map.on('popupclose', clear);
+        overviewer.map.on('popupclose', () => {
+            clear();
+            // Once Leaflet is done with the pop-up. Not on the way to a pin,
+            // which may be this one.
+            setTimeout(() => { if (!onTheWay && !guest?.isPopupOpen()) dismissGuest(); });
+        });
     });
 
     function fillPopups(groups) {
@@ -102,16 +111,36 @@
         return popup;
     }
 
-    function go(marker) {
+    // Flies to a pin and opens its pop-up, also for the search (map-search.js).
+    // The pin comes to the middle of the map unless told otherwise.
+    function go(marker, center = marker.getLatLng(), zoom = overviewer.map.getZoom()) {
         const map = overviewer.map;
+        overviewer.categoryPanel.stopFlash(); // may be all that shows a hidden category
+        overviewer.util.cancelFlight();
         map.closePopup();
-        map.once('moveend', () => {
+        dismissGuest();
+        if (!map.hasLayer(marker)) guest = marker.addTo(map);
+        onTheWay = true;
+        overviewer.util.flyTo(center, zoom, arrived => {
+            onTheWay = false;
+            if (!arrived) {
+                dismissGuest();
+                return;
+            }
             arriving = true;
             marker.openPopup();
             arriving = false;
         });
-        const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        map.flyTo(marker.getLatLng(), map.getZoom(), { animate: !still, duration: 0.8 });
+    }
+    overviewer.goToPin = go;
+
+    // Its category may have been shown meanwhile, and then the pin stays.
+    function dismissGuest() {
+        if (!guest) return;
+        const shownAnyway = Object.values(overviewer.current_layer[overviewer.current_world].tileSetConfig.marker_groups)
+            .some(group => overviewer.map.hasLayer(group) && group.hasLayer(guest));
+        if (!shownAnyway) guest.remove();
+        guest = null;
     }
 
     function show(marker, others, fit) {

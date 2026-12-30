@@ -68,9 +68,8 @@
         const map = overviewer.map;
         const found = [];
         for (const group of Object.values(tileset().marker_groups || {})) {
-            if (!map.hasLayer(group)) continue;
             group.eachLayer(marker => {
-                if (!marker.options.pin) return;
+                if (!marker.options.pin || !map.hasLayer(marker)) return;
                 const distance = map.latLngToContainerPoint(marker.getLatLng()).distanceTo(point);
                 if (distance <= PIN_RADIUS_PX) found.push({ pin: marker.options.pin, distance });
             });

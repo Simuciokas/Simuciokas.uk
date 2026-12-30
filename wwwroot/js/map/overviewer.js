@@ -473,7 +473,7 @@ overviewer.util = {
                         var shown = overviewerConfig.map.hideOverlayControl
                             ? marker_entry.showWithoutOverlay === true
                             : !overviewer.categoryPanel.isRememberedHidden(marker_entry.displayName);
-                        L.Util.setOptions(marker_group, {default_checked: shown, icon: pin_icon});
+                        L.Util.setOptions(marker_group, {default_checked: shown, icon: pin_icon, search: marker_entry.search});
                         for (var dbidx = 0; dbidx < markersDB[marker_entry.groupName]?.raw.length; dbidx++) {
                             var db = markersDB[marker_entry.groupName].raw[dbidx];
                             /*if(db.text == "Praying stand") {
@@ -885,24 +885,66 @@ overviewer.util = {
         // written back from the centre would no longer match the link.
         overviewer.map.setView(latlngcoords, zoom, {reset: true});
 
-        if (ovconf.showlocationmarker) {
-            var locationIcon = L.icon({
-                iconUrl: overviewerConfig.CONST.image.queryMarker,
-                iconRetinaUrl: overviewerConfig.CONST.image.queryMarker2x,
-                iconSize: [32, 37],
-                iconAnchor: [15, 33],
-            });
-            // bubblingMouseEvents: a right-click reaches the map's menu
-            // (context-menu.js), which offers to hide this marker.
-            var locationm = L.marker(latlngcoords, {  icon: locationIcon,
-                                                title: "Linked location",
-                                                bubblingMouseEvents: true});
-            overviewer.collections.locationMarker = locationm
-            overviewer.collections.locationMarker.on('click', function(ev) {
-                overviewer.map.setView(ev.latlng);
-            });
-            overviewer.collections.locationMarker.addTo(overviewer.map);
+        if (ovconf.showlocationmarker) overviewer.util.showLocation(latlngcoords, "Linked location");
+    },
+    /**
+     * Flies to a view and calls arrived(true) there, or arrived(false) when
+     * another flight takes over on the way or the visitor takes hold of the map.
+     */
+    'flyTo': function(center, zoom, arrived) {
+        const map = overviewer.map;
+        overviewer.util.cancelFlight();
+        const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        // Setting off ends any motion the map is in, with a "moveend" of its own,
+        // so listen only after that.
+        const duration = Math.max(0.8, Math.abs(zoom - map.getZoom()) / 5);
+        map.flyTo(center, zoom, { animate: !still, duration });
+        if (still) {
+            arrived(true);
+            return;
         }
+        const end = () => overviewer.util.cancelFlight(true);
+        // Leaflet would stop between two zoom levels, where the tiles are blurred.
+        const hold = () => {
+            overviewer.util.cancelFlight();
+            map.setView(map.getCenter(), Math.round(map.getZoom()), { animate: false });
+        };
+        map.on('moveend', end);
+        map.getContainer().addEventListener('pointerdown', hold, true);
+        overviewer.util.flight = { arrived, release: () => {
+            map.off('moveend', end);
+            map.getContainer().removeEventListener('pointerdown', hold, true);
+        } };
+    },
+    'cancelFlight': function(done = false) {
+        const flight = overviewer.util.flight;
+        if (!flight) return;
+        overviewer.util.flight = null;
+        flight.release();
+        flight.arrived(done);
+    },
+    /**
+     * Marks a spot that has no pin: a link's, or searched coordinates. There is
+     * one such marker at a time.
+     */
+    'showLocation': function(latlng, title) {
+        overviewer.collections.locationMarker?.remove();
+        var locationIcon = L.icon({
+            iconUrl: overviewerConfig.CONST.image.queryMarker,
+            iconRetinaUrl: overviewerConfig.CONST.image.queryMarker2x,
+            iconSize: [32, 37],
+            iconAnchor: [15, 33],
+        });
+        // bubblingMouseEvents: a right-click reaches the map's menu
+        // (context-menu.js), which offers to hide this marker.
+        var locationm = L.marker(latlng, {  icon: locationIcon,
+                                            title: title,
+                                            bubblingMouseEvents: true});
+        locationm.on('click', function(ev) {
+            overviewer.map.setView(ev.latlng);
+        });
+        locationm.addTo(overviewer.map);
+        overviewer.collections.locationMarker = locationm;
     },
     /**
      * Generate a function to get the path to a tile at a particular location

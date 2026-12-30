@@ -1,7 +1,8 @@
 // One entry per category of pins, in the order the /Map sidebar lists them. On
 // /Map every category starts selected. /Map?overlay=false (the clue-solution
 // maps) has no sidebar and shows only entries with "showWithoutOverlay": true,
-// so leave it off a new category that shouldn't appear there.
+// so leave it off a new category that shouldn't appear there. "search" is what
+// else players call a category's pins, for the map's search.
 var markers = {
     "minescape": [
         {
@@ -14,6 +15,7 @@ var markers = {
         {
             "groupName": "fallenStars",
             "displayName": "Fallen Stars",
+            "search": "shooting stars",
             "icon": "icons/pins/star.svg",
             "createInfoWindow": true
         },
@@ -45,6 +47,7 @@ var markers = {
         {
             "groupName": "teleportsAnchor",
             "displayName": "Teleports Anchor",
+            "search": "home respawn points",
             "icon": "icons/pins/anchor.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
@@ -52,6 +55,7 @@ var markers = {
         {
             "groupName": "teleportsBalloon",
             "displayName": "Teleports Balloon",
+            "search": "hot air balloons",
             "icon": "icons/pins/balloon.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
@@ -59,6 +63,7 @@ var markers = {
         {
             "groupName": "teleportsCanoe",
             "displayName": "Teleports Canoe",
+            "search": "canoes boats",
             "icon": "icons/pins/canoe.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
@@ -66,6 +71,7 @@ var markers = {
         {
             "groupName": "teleportsCape",
             "displayName": "Teleports Cape",
+            "search": "skill capes",
             "icon": "icons/pins/cape.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
@@ -73,6 +79,7 @@ var markers = {
         {
             "groupName": "teleportsCharter",
             "displayName": "Teleports Charter",
+            "search": "charter ships boats",
             "icon": "icons/pins/charter.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
@@ -80,6 +87,7 @@ var markers = {
         {
             "groupName": "teleportsClue",
             "displayName": "Teleports Clue",
+            "search": "clue scrolls",
             "icon": "icons/pins/clue.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
@@ -87,6 +95,7 @@ var markers = {
         {
             "groupName": "teleportsDueling",
             "displayName": "Teleports Dueling",
+            "search": "rings of dueling",
             "icon": "icons/pins/dueling.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
@@ -94,6 +103,7 @@ var markers = {
         {
             "groupName": "teleportsFairy",
             "displayName": "Teleports Fairy",
+            "search": "fairy rings",
             "icon": "icons/pins/fairy.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
@@ -101,6 +111,7 @@ var markers = {
         {
             "groupName": "teleportsGames",
             "displayName": "Teleports Games",
+            "search": "games necklaces",
             "icon": "icons/pins/games.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
@@ -108,6 +119,7 @@ var markers = {
         {
             "groupName": "teleportsGlider",
             "displayName": "Teleports Glider",
+            "search": "gnome gliders",
             "icon": "icons/pins/glider.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
@@ -115,6 +127,7 @@ var markers = {
         {
             "groupName": "teleportsGlory",
             "displayName": "Teleports Glory",
+            "search": "glory amulets",
             "icon": "icons/pins/glory.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
@@ -122,6 +135,7 @@ var markers = {
         {
             "groupName": "teleportsIsland",
             "displayName": "Teleports Island",
+            "search": "islands",
             "icon": "icons/pins/island.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
@@ -129,6 +143,7 @@ var markers = {
         {
             "groupName": "teleportsLever",
             "displayName": "Teleports Lever",
+            "search": "levers",
             "icon": "icons/pins/lever.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
@@ -136,6 +151,7 @@ var markers = {
         {
             "groupName": "teleportsMagic",
             "displayName": "Teleports Magic",
+            "search": "teleport tablets spells",
             "icon": "icons/pins/magic.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
@@ -143,6 +159,7 @@ var markers = {
         {
             "groupName": "teleportsSkills",
             "displayName": "Teleports Skills",
+            "search": "skills necklaces",
             "icon": "icons/pins/skills.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true
@@ -150,6 +167,7 @@ var markers = {
         {
             "groupName": "teleportsTree",
             "displayName": "Teleports Tree",
+            "search": "spirit trees",
             "icon": "icons/pins/tree.svg",
             "createInfoWindow": true,
             "showWithoutOverlay": true

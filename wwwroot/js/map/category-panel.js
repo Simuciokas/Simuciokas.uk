@@ -209,5 +209,5 @@ overviewer.categoryPanel = (() => {
         return L.latLngBounds(map.containerPointToLatLng([0, y]), map.containerPointToLatLng([x - coveredWidth(), 0]));
     }
 
-    return { render, isRememberedHidden, coveredWidth, freeView };
+    return { render, isRememberedHidden, flash, stopFlash, coveredWidth, freeView };
 })();
