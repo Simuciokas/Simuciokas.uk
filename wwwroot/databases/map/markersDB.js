@@ -2134,6 +2134,27 @@ var markersDB = {
                 "z": 111,
                 "text": "Fallen Star at Abandoned Mine, Morytania",
                 "hovertext": "Fallen Star at Abandoned Mine, Morytania"
+            },
+            {
+                "x": 481,
+                "y": 64,
+                "z": -661,
+                "text": "Fallen Star at Canifis, Morytania",
+                "hovertext": "Fallen Star at Canifis, Morytania"
+            },
+            {
+                "x": -2699,
+                "y": 64,
+                "z": 1327,
+                "text": "Fallen Star at Myths' Guild, Feldip Hills",
+                "hovertext": "Fallen Star at Myths' Guild, Feldip Hills"
+            },
+            {
+                "x": -2191,
+                "y": 64,
+                "z": 883,
+                "text": "Fallen Star east of Feldip Hunter Area, Feldip Hills",
+                "hovertext": "Fallen Star east of Feldip Hunter Area, Feldip Hills"
             }
         ],
         "name": "Fallen Stars"
