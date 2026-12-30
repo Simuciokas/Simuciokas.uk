@@ -2120,6 +2120,20 @@ var markersDB = {
                 "z": 183,
                 "text": "Fallen Star at Brimhaven Agility Course, Crandor and Karamja",
                 "hovertext": "Fallen Star at Brimhaven Agility Course, Crandor and Karamja"
+            },
+            {
+                "x": -2330,
+                "y": 73,
+                "z": 961,
+                "text": "Fallen Star at Feldip Hunter Area, Feldip Hills",
+                "hovertext": "Fallen Star at Feldip Hunter Area, Feldip Hills"
+            },
+            {
+                "x": 346,
+                "y": 64,
+                "z": 111,
+                "text": "Fallen Star at Abandoned Mine, Morytania",
+                "hovertext": "Fallen Star at Abandoned Mine, Morytania"
             }
         ],
         "name": "Fallen Stars"
