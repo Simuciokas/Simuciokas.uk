@@ -2288,6 +2288,27 @@ var markersDB = {
                 "z": -1875,
                 "text": "Fallen Star north of the Lava Maze, Wilderness",
                 "hovertext": "Fallen Star north of the Lava Maze, Wilderness"
+            },
+            {
+                "x": -1818,
+                "y": 64,
+                "z": 407,
+                "text": "Fallen Star at Brimhaven Dungeon, Crandor and Karamja",
+                "hovertext": "Fallen Star at Brimhaven Dungeon, Crandor and Karamja"
+            },
+            {
+                "x": -1986,
+                "y": 64,
+                "z": -183,
+                "text": "Fallen Star at Legends' Guild Mine, Kandarin",
+                "hovertext": "Fallen Star at Legends' Guild Mine, Kandarin"
+            },
+            {
+                "x": -2765,
+                "y": 64,
+                "z": -531,
+                "text": "Fallen Star at Tree Gnome Stronghold, Piscatoris and the Gnome Stronghold",
+                "hovertext": "Fallen Star at Tree Gnome Stronghold, Piscatoris and the Gnome Stronghold"
             }
         ],
         "name": "Fallen Stars"
