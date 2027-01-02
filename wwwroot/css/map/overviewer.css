@@ -840,6 +840,73 @@ div.worldcontrol select {
     }
 }
 
+/* The player's arrow (live-position.js), above the pins and place names and below
+   tooltips (650), and its button under the search, looking like the others. */
+.leaflet-player-pane {
+    z-index: 640;
+    pointer-events: none;
+}
+
+.leaflet-marker-icon.ov-player {
+    will-change: transform;
+}
+
+.ov-connections .leaflet-marker-icon.ov-player {
+    opacity: 1;
+}
+
+.ov-player svg {
+    display: block;
+    fill: #2f8bff;
+    filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+    stroke: #fff;
+    stroke-linejoin: round;
+    stroke-width: 2.5;
+}
+
+.ov-live {
+    position: relative;
+}
+
+.ov-live-button svg {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    padding: 5px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linejoin: round;
+    stroke-width: 2.5;
+}
+
+.leaflet-bar a.ov-live-button.on {
+    color: #2563eb;
+}
+
+.ov-live-button.following svg {
+    fill: currentColor;
+}
+
+.ov-live-note {
+    position: absolute;
+    top: -2px;
+    left: calc(100% + 10px);
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(320px, calc(100vw - 80px));
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--ov-border);
+    border-radius: 8px;
+    background: var(--ov-bg);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+.ov-live-note[hidden] {
+    display: none;
+}
+
 /* The world selector has nothing to select while there is one world. */
 .leaflet-control-layers:not(:has(label + label)) {
     display: none;
@@ -860,6 +927,7 @@ div.worldcontrol select {
 .ov-panel,
 .ov-panel-open,
 .ov-search,
+.ov-live-note,
 .leaflet-popup {
     --ov-bg: #fff;
     --ov-fg: #222;
@@ -883,6 +951,7 @@ div.worldcontrol select {
 [data-bs-theme="dark"] .ov-panel,
 [data-bs-theme="dark"] .ov-panel-open,
 [data-bs-theme="dark"] .ov-search,
+[data-bs-theme="dark"] .ov-live-note,
 [data-bs-theme="dark"] .leaflet-popup {
     --ov-bg: #212529;
     --ov-fg: #dee2e6;

@@ -9,6 +9,9 @@ namespace SimuciokasUK.Helpers
         //    invasive; leave 'unsafe-inline' for now.
         //  * connect-src includes api.gameslabs.net — the GE solver hits it
         //    directly from the browser. No proxy.
+        //  * connect-src includes 127.0.0.1:25588 — a program beside the game on
+        //    the visitor's own PC tells the map where they stand
+        //    (live-position.js).
         //  * img-src includes map.minescape.net — the map's tiles come from there
         //    when the server has no copy of its own (MapTiles) or the browser
         //    can't show AVIF.
@@ -22,7 +25,7 @@ namespace SimuciokasUK.Helpers
             "style-src 'self' 'unsafe-inline'; " +
             "img-src 'self' data: blob: https://map.minescape.net; " +
             "font-src 'self'; " +
-            "connect-src 'self' https://api.gameslabs.net; " +
+            "connect-src 'self' https://api.gameslabs.net http://127.0.0.1:25588; " +
             "frame-src 'self'; " +
             "worker-src 'self' blob:; " +
             "object-src 'none'; " +
