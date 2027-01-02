@@ -168,11 +168,12 @@ overviewer.categoryPanel = (() => {
         };
         flashing = { group, hideAfter, start, icons: [], timer: null };
         const view = freeView();
-        if (pins.some(pin => view.contains(pin.getLatLng()))) {
+        const places = pins.map(pin => pin.options.pin.zone ? pin.getBounds() : L.latLngBounds([pin.getLatLng()]));
+        if (places.some(place => view.intersects(place))) {
             start();
         } else {
             map.once('moveend', start);
-            map.fitBounds(L.latLngBounds(pins.map(pin => pin.getLatLng())), {
+            map.fitBounds(places.reduce((all, place) => all.extend(place), L.latLngBounds([])), {
                 maxZoom: map.getZoom(), paddingTopLeft: [60, 60], paddingBottomRight: [60 + coveredWidth(), 60],
             });
         }

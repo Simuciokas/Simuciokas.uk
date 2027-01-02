@@ -32,7 +32,7 @@
         // Leaflet doesn't pass a right-click on a marker up to the map, so
         // the pins need their own listener.
         overviewer.map.on('contextmenu', e => openMenu(e.originalEvent));
-        forEachPin(marker => marker.on('contextmenu', e => openMenu(e.originalEvent)));
+        forEachPin(marker => marker.on('contextmenu', e => openMenu(e.originalEvent, marker.options.pin)));
         overviewer.map.on('movestart zoomstart', closeMenu);
         document.addEventListener('mousedown', e => {
             if (menu && !menu.contains(e.target)) closeMenu();
@@ -69,7 +69,7 @@
         const found = [];
         for (const group of Object.values(tileset().marker_groups || {})) {
             group.eachLayer(marker => {
-                if (!marker.options.pin || !map.hasLayer(marker)) return;
+                if (!marker.options.pin || marker.options.pin.zone || !map.hasLayer(marker)) return;
                 const distance = map.latLngToContainerPoint(marker.getLatLng()).distanceTo(point);
                 if (distance <= PIN_RADIUS_PX) found.push({ pin: marker.options.pin, distance });
             });
@@ -102,7 +102,8 @@
             p.x, p.y, p.z, overviewer.util.hashZoom(ts), overviewer.current_world, ts.path);
     }
 
-    function openMenu(ev) {
+    // on: the pin or zone that was clicked, if any.
+    function openMenu(ev, on) {
         closeMenu();
         const map = overviewer.map;
         const point = map.mouseEventToContainerPoint(ev);
@@ -110,6 +111,8 @@
         // The map can't tell heights apart; use the one the link was opened with.
         const position = overviewer.util.fromLatLngToWorld(latlng.lat, latlng.lng, tileset(), overviewer.util.hashY);
         const pins = pinsNear(point);
+        // A zone is reported at the spot that was clicked.
+        if (on?.zone) pins.push({ ...on, ...position });
 
         menu = el('div', 'ov-menu');
         menu.setAttribute('role', 'menu');
@@ -122,7 +125,7 @@
         };
         item('Copy link to this position', () => copy(linkTo(position)));
         item('Suggest a pin here…', () => openSuggestDialog(position));
-        if (pins.length === 1) item('Something wrong with this pin?', () => openReportDialog(pins));
+        if (pins.length === 1) item(`Something wrong with this ${kindOf(pins[0])}?`, () => openReportDialog(pins));
         if (pins.length > 1) item(`Something wrong with a pin here? (${pins.length})`, () => openReportDialog(pins));
         if (onLocationMarker(ev)) item('Hide the linked-location marker', () => overviewer.collections.locationMarker.remove());
         // Copy position is switched off for now; uncomment to bring it back.
@@ -290,10 +293,12 @@
         });
     }
 
+    const kindOf = pin => pin.zone ? 'zone' : 'pin';
+
     function openReportDialog(pins) {
-        openDialog(pins.length === 1 ? 'Something wrong with this pin?' : 'Something wrong with a pin?', fields => {
+        openDialog(pins.length === 1 ? `Something wrong with this ${kindOf(pins[0])}?` : 'Something wrong with a pin?', fields => {
             const list = el('fieldset', 'ov-pins');
-            list.appendChild(el('legend', null, pins.length === 1 ? 'Pin' : 'Which pin?'));
+            list.appendChild(el('legend', null, pins.length > 1 ? 'Which pin?' : pins[0].zone ? 'Zone' : 'Pin'));
             pins.forEach((pin, i) => {
                 const option = el('label', 'ov-pin');
                 const radio = el('input');

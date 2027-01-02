@@ -89,7 +89,7 @@
         icon.alt = '';
         const title = el('div');
         const direction = !pin.goesTo && !pin.oneWayRoute ? '' : others.length ? ' · One-way' : ' · Last stop';
-        title.append(el('strong', null, pin.text), el('small', null, pin.category + direction));
+        title.append(el('strong', null, pin.text), el('small', null, (pin.about || pin.category) + direction));
         head.append(icon, title);
         popup.appendChild(head);
 

@@ -474,7 +474,7 @@ overviewer.util = {
                             ? marker_entry.showWithoutOverlay === true
                             : !overviewer.categoryPanel.isRememberedHidden(marker_entry.displayName);
                         L.Util.setOptions(marker_group, {default_checked: shown, icon: pin_icon, search: marker_entry.search});
-                        for (var dbidx = 0; dbidx < markersDB[marker_entry.groupName]?.raw.length; dbidx++) {
+                        for (var dbidx = 0; dbidx < markersDB[marker_entry.groupName]?.raw?.length; dbidx++) {
                             var db = markersDB[marker_entry.groupName].raw[dbidx];
                             /*if(db.text == "Praying stand") {
                               var icon =  L.divIcon({html: `<a style="color: #f3f577">${db.text}</a>`});
@@ -509,6 +509,17 @@ overviewer.util = {
                                 new_marker.bindPopup(db.text);
                             }
                             marker_group.addLayer(new_marker);
+                        }
+                        const zone_group = markersDB[marker_entry.groupName];
+                        for (const zone of zone_group?.zones || []) {
+                            marker_group.addLayer(overviewer.zones.create(zone, obj, marker_entry.zoneColor, {
+                                text: zone_group.text,
+                                about: zone_group.about,
+                                icon: pin_icon,
+                                category: marker_entry.displayName,
+                                groupName: marker_entry.groupName,
+                                zone: true,
+                            }).bindPopup(zone_group.text));
                         }
                         obj.marker_groups[marker_entry.displayName] = marker_group;
                     }

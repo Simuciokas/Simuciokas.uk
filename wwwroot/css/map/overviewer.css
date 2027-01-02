@@ -206,6 +206,40 @@ div.worldcontrol select {
     will-change: transform;
 }
 
+/* Zones (zones.js), over the tiles (200) and under the lines between connected
+   pins (400). A zone's colour is its category's zoneColor in markers.js. */
+.leaflet-zones-pane {
+    z-index: 350;
+}
+
+.ov-zone {
+    fill-opacity: 0.35;
+    stroke-width: calc(2px / var(--ov-stretched, 1));
+}
+
+.ov-zone:hover {
+    fill-opacity: 0.55;
+}
+
+.ov-zone:focus {
+    outline: none;
+}
+
+.ov-zone-edge,
+.ov-zone-grid {
+    stroke: #1b1f24;
+}
+
+.ov-zone-edge {
+    stroke-opacity: 0.6;
+    stroke-width: calc(4px / var(--ov-stretched, 1));
+}
+
+.ov-zone-grid {
+    stroke-opacity: 0.25;
+    stroke-width: calc(1px / var(--ov-stretched, 1));
+}
+
 /* Place names (labels.js), above the pins (marker pane, 600) and below
    tooltips (650). */
 .leaflet-labels-pane {
@@ -305,7 +339,8 @@ div.worldcontrol select {
 
 /* While a pop-up shows connections: the connected pins stand out over the rest
    and get a ring. */
-.ov-connections .leaflet-labels-pane {
+.ov-connections .leaflet-labels-pane,
+.ov-connections .leaflet-zones-pane {
     opacity: 0.2;
 }
 
@@ -603,8 +638,18 @@ div.worldcontrol select {
     50% { transform: translate(-50%, -50%) scale(1.7); }
 }
 
+.ov-zone.ov-flash {
+    stroke: #fff;
+    animation: ov-zone-flash 0.6s ease-in-out 4;
+}
+
+@keyframes ov-zone-flash {
+    50% { fill-opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .ov-flash .ov-marker {
+    .ov-flash .ov-marker,
+    .ov-zone.ov-flash {
         animation: none;
     }
 }

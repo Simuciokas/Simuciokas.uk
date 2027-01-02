@@ -903,10 +903,10 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
             .ToHaveTextAsync(new[] { "Low tier", "Middle tier", "High tier" });
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Hide all Implings", Exact = true }).ClickAsync();
-        await Expect(page.Locator(".leaflet-marker-icon[title$=' tier impling']")).ToHaveCountAsync(0);
+        await Expect(page.Locator(".ov-zone")).ToHaveCountAsync(0);
         await page.Locator(".ov-cat[data-category='Implings High tier']").ClickAsync();
-        await Expect(page.Locator(".leaflet-marker-icon[title='High tier impling']").First).ToBeAttachedAsync();
-        await Expect(page.Locator(".leaflet-marker-icon[title='Low tier impling']")).ToHaveCountAsync(0);
+        await Expect(page.Locator(".ov-zone", new() { HasText = "High tier implings" }).First).ToBeAttachedAsync();
+        await Expect(page.Locator(".ov-zone", new() { HasText = "Low tier implings" })).ToHaveCountAsync(0);
     }
 
     // Canoes only go downstream, which is north: a pop-up offers the stops after its own.
@@ -1477,6 +1477,7 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
             const map = overviewer.map, size = map.getSize(), points = [];
             for (const g of Object.values(overviewer.current_layer.minescape.tileSetConfig.marker_groups))
                 if (map.hasLayer(g)) g.eachLayer(m => {
+                    if (m.options.pin.zone) return;
                     const p = map.latLngToContainerPoint(m.getLatLng());
                     if (p.x > 40 && p.y > 40 && p.x < size.x - 300 && p.y < size.y - 40) points.push(p);
                 });

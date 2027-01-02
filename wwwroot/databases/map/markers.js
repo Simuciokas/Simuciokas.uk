@@ -2,7 +2,8 @@
 // /Map every category starts selected. /Map?overlay=false (the clue-solution
 // maps) has no sidebar and shows only entries with "showWithoutOverlay": true,
 // so leave it off a new category that shouldn't appear there. "search" is what
-// else players call a category's pins, for the map's search.
+// else players call a category's pins, for the map's search. "zoneColor" is the
+// colour of a category's zones, where it has zones instead of pins.
 var markers = {
     "minescape": [
         {
@@ -23,18 +24,21 @@ var markers = {
             "groupName": "implingsLow",
             "displayName": "Implings Low tier",
             "icon": "icons/pins/impling-low.svg",
+            "zoneColor": "#6fe06f",
             "createInfoWindow": true
         },
         {
             "groupName": "implingsMiddle",
             "displayName": "Implings Middle tier",
             "icon": "icons/pins/impling-middle.svg",
+            "zoneColor": "#ffd83d",
             "createInfoWindow": true
         },
         {
             "groupName": "implingsHigh",
             "displayName": "Implings High tier",
             "icon": "icons/pins/impling-high.svg",
+            "zoneColor": "#ff6b5e",
             "createInfoWindow": true
         },
         {

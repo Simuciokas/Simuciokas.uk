@@ -183,12 +183,13 @@
             if (!pins.length) continue;
             const { icon, search } = group.options;
             const more = `${category} ${search || ''}`;
-            const whole = entry('category', category, `Category · flash its ${pins.length} pins`, icon,
+            const kind = pins[0].options.pin.zone ? 'zones' : 'pins';
+            const whole = entry('category', category, `Category · flash its ${pins.length} ${kind}`, icon,
                 () => flash(group), more);
             // What sets it apart: most categories start with "Teleports".
             whole.known = plain(more).split(' ').filter(word => word !== 'teleports');
             found.push(whole);
-            // Pins that all have one name, like the implings, are found as their category.
+            // What all has one name, like the impling zones, is found as its category.
             if (pins.length > 1 && pins.every(marker => marker.options.pin.text === pins[0].options.pin.text)) continue;
             for (const marker of pins) {
                 found.push(entry('pin', marker.options.pin.text, category, marker.options.pin.icon,
