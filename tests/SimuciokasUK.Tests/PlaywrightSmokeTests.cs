@@ -974,7 +974,7 @@ public sealed class PlaywrightSmokeTests : IClassFixture<PlaywrightFixture>
         await OpenMapAsync(page, "/Map");
         await Expect(page.Locator(".ov-section", new() { HasText = "Other" }).Locator(".ov-cat"))
             .ToHaveTextAsync(new[] { "Beacons", "Fallen Stars" });
-        await Expect(page.Locator(".leaflet-marker-icon[title^='Fallen Star ']")).ToHaveCountAsync(47);
+        await Expect(page.Locator(".leaflet-marker-icon[title^='Fallen Star ']")).ToHaveCountAsync(48);
 
         await OpenPinPopupAsync(page, "Fallen Star at Catherby Bank, Kandarin");
         await Expect(page.Locator(".leaflet-popup-content small")).ToHaveTextAsync("Fallen Stars");

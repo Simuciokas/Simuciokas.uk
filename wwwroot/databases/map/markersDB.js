@@ -2309,6 +2309,13 @@ var markersDB = {
                 "z": -531,
                 "text": "Fallen Star at Tree Gnome Stronghold, Piscatoris and the Gnome Stronghold",
                 "hovertext": "Fallen Star at Tree Gnome Stronghold, Piscatoris and the Gnome Stronghold"
+            },
+            {
+                "x": -1499,
+                "y": 64,
+                "z": -67,
+                "text": "Fallen Star at North Crandor, Crandor and Karamja",
+                "hovertext": "Fallen Star at North Crandor, Crandor and Karamja"
             }
         ],
         "name": "Fallen Stars"
